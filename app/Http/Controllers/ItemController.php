@@ -25,13 +25,18 @@ class ItemController extends Controller
     public function store(Request $request)
     {
         $validated = $request->validate([
-            'item_code' => 'required|unique:items,item_code',
+            'item_code' => 'required|string|max:50|unique:items,item_code',
+            'barcode' => 'nullable|string|max:64|unique:items,barcode',
             'name' => 'required|string|max:255',
+            'item_type' => 'nullable|string|max:100',
             'category_id' => 'required|exists:categories,id',
             'unit' => 'required|string|max:50',
+            'buy_price' => 'required|integer|min:0',
+            'sell_price' => 'required|integer|min:0',
             'stock' => 'required|integer|min:0',
             'minimum_stock' => 'required|integer|min:0',
             'description' => 'nullable|string',
+            'image_data' => ['nullable', 'string', 'max:350000', 'regex:/^data:image\/(jpeg|jpg|png|webp);base64,[A-Za-z0-9+\/=]+$/'],
         ]);
 
         Item::create($validated);
@@ -57,13 +62,17 @@ class ItemController extends Controller
     public function update(Request $request, Item $item)
     {
         $validated = $request->validate([
-            'item_code' => 'required|unique:items,item_code,' . $item->id,
+            'item_code' => 'required|string|max:50|unique:items,item_code,' . $item->id,
+            'barcode' => 'nullable|string|max:64|unique:items,barcode,' . $item->id,
             'name' => 'required|string|max:255',
+            'item_type' => 'nullable|string|max:100',
             'category_id' => 'required|exists:categories,id',
             'unit' => 'required|string|max:50',
-            'stock' => 'required|integer|min:0',
+            'buy_price' => 'required|integer|min:0',
+            'sell_price' => 'required|integer|min:0',
             'minimum_stock' => 'required|integer|min:0',
             'description' => 'nullable|string',
+            'image_data' => ['nullable', 'string', 'max:350000', 'regex:/^data:image\/(jpeg|jpg|png|webp);base64,[A-Za-z0-9+\/=]+$/'],
         ]);
 
         $item->update($validated);

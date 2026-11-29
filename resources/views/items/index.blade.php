@@ -1,19 +1,20 @@
-
 @extends('layouts.app')
 
-@section('title', 'Data Barang - InventoriPro')
+@section('title', 'Data Barang - Stockify POS')
 
 @section('content')
 
 <div class="d-flex justify-content-between align-items-center flex-wrap mb-4">
     <div>
         <h2 class="fw-bold mb-1">Data Barang</h2>
-        <p class="text-secondary mb-0">Kelola seluruh barang inventori kamu.</p>
+        <p class="text-secondary mb-0">Kelola seluruh barang inventori & harga kasir.</p>
     </div>
 
-    <a href="{{ route('items.create') }}" class="btn btn-primary mt-2">
-        <i class="bi bi-plus-lg me-1"></i> Tambah Barang
-    </a>
+    @if(auth()->user()->role === 'admin')
+        <a href="{{ route('items.create') }}" class="btn btn-primary mt-2">
+            <i class="bi bi-plus-lg me-1"></i> Tambah Barang
+        </a>
+    @endif
 </div>
 
 <div class="content-card">
@@ -33,9 +34,10 @@
             <thead>
                 <tr>
                     <th>No</th>
+                    <th>Barang</th>
                     <th>Kode</th>
-                    <th>Nama Barang</th>
                     <th>Kategori</th>
+                    <th>Harga Jual</th>
                     <th>Stok</th>
                     <th>Status</th>
                     <th>Aksi</th>
@@ -47,46 +49,58 @@
                     <tr>
                         <td>{{ $loop->iteration }}</td>
                         <td>
-                            <span class="fw-semibold">{{ $item->item_code }}</span>
+                            <div class="d-flex align-items-center gap-3">
+                                @if($item->image_data)
+                                    <img src="{{ $item->image_data }}" alt="{{ $item->name }}"
+                                         class="rounded-3 border" style="width:48px;height:48px;object-fit:cover;flex-shrink:0;">
+                                @else
+                                    <div class="rounded-3 border bg-light d-flex align-items-center justify-content-center text-secondary"
+                                         style="width:48px;height:48px;flex-shrink:0;">
+                                        <i class="bi bi-box-seam fs-5"></i>
+                                    </div>
+                                @endif
+                                <div>
+                                    <div class="fw-semibold">{{ $item->name }}</div>
+                                    @if($item->item_type)
+                                        <small class="text-secondary">{{ $item->item_type }}</small>
+                                    @endif
+                                </div>
+                            </div>
                         </td>
-                        <td>{{ $item->name }}</td>
+                        <td><span class="fw-semibold">{{ $item->item_code }}</span></td>
                         <td>{{ $item->category->name ?? '-' }}</td>
+                        <td>Rp {{ number_format($item->sell_price, 0, ',', '.') }}</td>
                         <td>{{ $item->stock }} {{ $item->unit }}</td>
                         <td>
                             @if($item->stock <= $item->minimum_stock)
-                                <span class="badge badge-stock-low rounded-pill px-3">
-                                    Menipis
-                                </span>
+                                <span class="badge badge-stock-low rounded-pill px-3">Menipis</span>
                             @else
-                                <span class="badge badge-stock-safe rounded-pill px-3">
-                                    Aman
-                                </span>
+                                <span class="badge badge-stock-safe rounded-pill px-3">Aman</span>
                             @endif
                         </td>
                         <td>
                             <div class="d-flex gap-1">
                                 <a href="{{ route('items.show', $item) }}"
-                                   class="btn btn-sm btn-outline-info"
-                                   title="Detail">
+                                   class="btn btn-sm btn-outline-info" title="Detail">
                                     <i class="bi bi-eye"></i>
                                 </a>
 
-                                <a href="{{ route('items.edit', $item) }}"
-                                   class="btn btn-sm btn-outline-warning"
-                                   title="Edit">
-                                    <i class="bi bi-pencil"></i>
-                                </a>
+                                @if(auth()->user()->role === 'admin')
+                                    <a href="{{ route('items.edit', $item) }}"
+                                       class="btn btn-sm btn-outline-warning" title="Edit">
+                                        <i class="bi bi-pencil"></i>
+                                    </a>
 
-                                <form action="{{ route('items.destroy', $item) }}"
-                                      method="POST"
-                                      onsubmit="return confirm('Yakin ingin menghapus barang ini?')">
-                                    @csrf
-                                    @method('DELETE')
-
-                                    <button type="submit" class="btn btn-sm btn-outline-danger" title="Hapus">
-                                        <i class="bi bi-trash"></i>
-                                    </button>
-                                </form>
+                                    <form action="{{ route('items.destroy', $item) }}"
+                                          method="POST"
+                                          onsubmit="return confirm('Yakin ingin menghapus barang ini?')">
+                                        @csrf
+                                        @method('DELETE')
+                                        <button type="submit" class="btn btn-sm btn-outline-danger" title="Hapus">
+                                            <i class="bi bi-trash"></i>
+                                        </button>
+                                    </form>
+                                @endif
                             </div>
                         </td>
                     </tr>

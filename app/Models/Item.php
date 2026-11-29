@@ -3,18 +3,25 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
-use App\Models\StockTransaction;
+use Illuminate\Database\Eloquent\SoftDeletes;
 
 class Item extends Model
 {
+    use SoftDeletes;
+
     protected $fillable = [
         'item_code',
+        'barcode',
         'name',
+        'item_type',
         'category_id',
         'unit',
+        'buy_price',
+        'sell_price',
         'stock',
         'minimum_stock',
         'description',
+        'image_data',
     ];
 
     public function category()
