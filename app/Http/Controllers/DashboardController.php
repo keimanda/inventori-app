@@ -17,9 +17,15 @@ class DashboardController extends Controller
         $lowStock = Item::whereColumn('stock', '<=', 'minimum_stock')->count();
         $totalCategories = Category::count();
 
-        // Metrik Bisnis Industri (100% kompatibel SQLite & PostgreSQL)
-        $todayRevenue = PosSale::whereDate('created_at', today())->sum('total_amount');
-        $todayProfit = PosSale::whereDate('created_at', today())->sum('total_profit');
+        // Hanya hitung penjualan valid (abaikan transaksi VOID)
+        $todayRevenue = PosSale::whereDate('created_at', today())
+            ->where(fn ($q) => $q->whereNull('status')->orWhere('status', '!=', 'void'))
+            ->sum('total_amount');
+
+        $todayProfit = PosSale::whereDate('created_at', today())
+            ->where(fn ($q) => $q->whereNull('status')->orWhere('status', '!=', 'void'))
+            ->sum('total_profit');
+
         $assetValue = (int) Item::selectRaw('COALESCE(SUM(stock * buy_price), 0) as total')->value('total');
 
         $lowStockItems = Item::with('category')
@@ -28,12 +34,24 @@ class DashboardController extends Controller
             ->take(5)
             ->get();
 
+        // Peringatan Barang Expired atau Hampir Expired (<= 30 hari)
+        $expiringItems = Item::with('category')
+            ->whereNotNull('expiry_date')
+            ->whereDate('expiry_date', '<=', now()->addDays(30))
+            ->orderBy('expiry_date')
+            ->take(5)
+            ->get();
+
+        $expiringCount = Item::whereNotNull('expiry_date')
+            ->whereDate('expiry_date', '<=', now()->addDays(30))
+            ->count();
+
         $latestItems = Item::with('category')
             ->latest()
             ->take(5)
             ->get();
 
-        // Data Grafik 7 Hari Terakhir (Database-agnostic)
+        // Data Grafik 7 Hari Terakhir (WIB & database-agnostic)
         $startDate = now()->subDays(6)->startOfDay();
         $recentTx = StockTransaction::where('transaction_date', '>=', $startDate)->get();
 
@@ -60,6 +78,8 @@ class DashboardController extends Controller
             'todayProfit',
             'assetValue',
             'lowStockItems',
+            'expiringItems',
+            'expiringCount',
             'latestItems',
             'chartLabels',
             'chartMasuk',

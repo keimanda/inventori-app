@@ -2,17 +2,31 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\Item;
 use App\Models\Category;
+use App\Models\Item;
 use Illuminate\Http\Request;
 
 class ItemController extends Controller
 {
-    public function index()
+    public function index(Request $request)
     {
-        $items = Item::with('category')->latest()->get();
+        $query = Item::with('category')->latest();
 
-        return view('items.index', compact('items'));
+        if ($request->filled('category_id')) {
+            $query->where('category_id', $request->category_id);
+        }
+
+        if ($request->status === 'low') {
+            $query->whereColumn('stock', '<=', 'minimum_stock');
+        } elseif ($request->status === 'expiring') {
+            $query->whereNotNull('expiry_date')
+                ->whereDate('expiry_date', '<=', now()->addDays(30));
+        }
+
+        $items = $query->get();
+        $categories = Category::orderBy('name')->get();
+
+        return view('items.index', compact('items', 'categories'));
     }
 
     public function create()
@@ -35,6 +49,8 @@ class ItemController extends Controller
             'sell_price' => 'required|integer|min:0',
             'stock' => 'required|integer|min:0',
             'minimum_stock' => 'required|integer|min:0',
+            'rack_location' => 'nullable|string|max:50',
+            'expiry_date' => 'nullable|date',
             'description' => 'nullable|string',
             'image_data' => ['nullable', 'string', 'max:350000', 'regex:/^data:image\/(jpeg|jpg|png|webp);base64,[A-Za-z0-9+\/=]+$/'],
         ]);
@@ -71,6 +87,8 @@ class ItemController extends Controller
             'buy_price' => 'required|integer|min:0',
             'sell_price' => 'required|integer|min:0',
             'minimum_stock' => 'required|integer|min:0',
+            'rack_location' => 'nullable|string|max:50',
+            'expiry_date' => 'nullable|date',
             'description' => 'nullable|string',
             'image_data' => ['nullable', 'string', 'max:350000', 'regex:/^data:image\/(jpeg|jpg|png|webp);base64,[A-Za-z0-9+\/=]+$/'],
         ]);

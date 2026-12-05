@@ -7,7 +7,7 @@
 <style>
 @media print {
     .sidebar, .topbar, .mobile-nav, .no-print { display: none !important; }
-    .main-content { margin-left: 0 !important; }
+    .main-content { margin-left: 0 !important; padding-bottom: 0 !important; }
     #barcodeLabelCard { border: 1px dashed #333 !important; box-shadow: none !important; }
 }
 </style>
@@ -44,6 +44,11 @@
                         @else
                             <span class="badge badge-stock-safe rounded-pill px-3">Stok Aman</span>
                         @endif
+                        @if($item->is_expired)
+                            <span class="badge bg-danger rounded-pill px-3">EXPIRED</span>
+                        @elseif($item->is_expiring_soon)
+                            <span class="badge bg-warning text-dark rounded-pill px-3">Hampir Expired</span>
+                        @endif
                     </div>
                 </div>
 
@@ -66,8 +71,8 @@
                     <h6>{{ $item->barcode ?: '-' }}</h6>
                 </div>
                 <div class="col-md-4">
-                    <small class="text-secondary">Tipe / Varian</small>
-                    <h6>{{ $item->item_type ?: '-' }}</h6>
+                    <small class="text-secondary">Lokasi Rak / Expired</small>
+                    <h6>{{ $item->rack_location ?: '-' }} · {{ $item->expiry_date ? $item->expiry_date->format('d/m/Y') : '-' }}</h6>
                 </div>
                 <div class="col-md-4">
                     <small class="text-secondary">Harga Beli / Modal</small>
@@ -76,6 +81,7 @@
                 <div class="col-md-4">
                     <small class="text-secondary">Harga Jual Kasir</small>
                     <h5 class="fw-bold text-primary">Rp {{ number_format($item->sell_price, 0, ',', '.') }}</h5>
+                    <small class="text-success">Laba: Rp {{ number_format($item->sell_price - $item->buy_price, 0, ',', '.') }}</small>
                 </div>
                 <div class="col-md-4">
                     <small class="text-secondary">Stok (Min: {{ $item->minimum_stock }})</small>
@@ -89,7 +95,6 @@
         </div>
     </div>
 
-    <!-- Label Barcode Siap Cetak -->
     <div class="col-lg-4">
         <div id="barcodeLabelCard" class="content-card text-center">
             <h6 class="fw-bold mb-1">{{ $item->name }}</h6>

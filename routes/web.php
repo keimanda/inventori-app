@@ -1,14 +1,15 @@
 <?php
 
-use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\AuthController;
+use App\Http\Controllers\CategoryController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\ItemController;
-use App\Http\Controllers\CategoryController;
-use App\Http\Controllers\StockTransactionController;
-use App\Http\Controllers\SmartScanController;
 use App\Http\Controllers\PosController;
+use App\Http\Controllers\SmartScanController;
+use App\Http\Controllers\StockTransactionController;
+use App\Http\Controllers\UserController;
 use App\Http\Middleware\EnsureRole;
+use Illuminate\Support\Facades\Route;
 
 Route::middleware('guest')->group(function () {
     Route::get('/login', [AuthController::class, 'showLogin'])->name('login');
@@ -24,17 +25,18 @@ Route::post('/logout', [AuthController::class, 'logout'])
 Route::middleware(['auth'])->group(function () {
     Route::get('/', [DashboardController::class, 'index'])->name('dashboard');
 
-    // Kasir POS (Admin & Kasir)
+    // Kasir POS & Riwayat Struk (Admin & Kasir)
     Route::get('/pos', [PosController::class, 'index'])->name('pos.index');
     Route::post('/pos/checkout', [PosController::class, 'checkout'])
         ->middleware('throttle:30,1')
         ->name('pos.checkout');
+    Route::get('/pos/history', [PosController::class, 'history'])->name('pos.history');
     Route::get('/pos/receipt/{sale}', [PosController::class, 'receipt'])->name('pos.receipt');
     Route::get('/pos/lookup/{code}', [SmartScanController::class, 'lookupBarcode'])
         ->middleware('throttle:60,1')
         ->name('pos.lookup');
 
-    // Khusus Admin (Master Data, Kategori, & AI Smart Scan)
+    // Khusus Admin (Master Data, Kategori, AI Smart Scan, Void POS, & Kelola Akun)
     Route::middleware([EnsureRole::class . ':admin'])->group(function () {
         Route::get('/items/create', [ItemController::class, 'create'])->name('items.create');
         Route::post('/items', [ItemController::class, 'store'])->name('items.store');
@@ -47,6 +49,13 @@ Route::middleware(['auth'])->group(function () {
         Route::post('/items/smart-scan', [SmartScanController::class, 'scanItem'])
             ->middleware('throttle:10,1')
             ->name('items.smart-scan');
+
+        Route::post('/pos/void/{sale}', [PosController::class, 'void'])->name('pos.void');
+
+        Route::get('/users', [UserController::class, 'index'])->name('users.index');
+        Route::post('/users', [UserController::class, 'store'])->name('users.store');
+        Route::put('/users/{user}', [UserController::class, 'update'])->name('users.update');
+        Route::delete('/users/{user}', [UserController::class, 'destroy'])->name('users.destroy');
     });
 
     // Data Barang & Transaksi (Admin & Kasir)

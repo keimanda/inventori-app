@@ -1,7 +1,6 @@
-
 @extends('layouts.app')
 
-@section('title', 'Kategori - InventoriPro')
+@section('title', 'Kategori - Stockify POS')
 
 @section('content')
 
@@ -16,13 +15,6 @@
     </a>
 </div>
 
-@if(session('error'))
-    <div class="alert alert-danger alert-dismissible fade show">
-        {{ session('error') }}
-        <button class="btn-close" data-bs-dismiss="alert"></button>
-    </div>
-@endif
-
 <div class="row g-3 mb-4">
     <div class="col-md-4">
         <div class="stat-card">
@@ -31,7 +23,6 @@
             <small>Jenis kategori terdaftar</small>
         </div>
     </div>
-
     <div class="col-md-4">
         <div class="stat-card">
             <div class="text-secondary">Total Barang Terdaftar</div>
@@ -56,44 +47,30 @@
                     <th>Aksi</th>
                 </tr>
             </thead>
-
             <tbody>
                 @foreach($categories as $category)
                     <tr>
                         <td>{{ $loop->iteration }}</td>
-
                         <td class="fw-semibold">
-                            <i class="bi bi-tag text-primary me-2"></i>
-                            {{ $category->name }}
+                            <i class="bi bi-tag text-primary me-2"></i>{{ $category->name }}
                         </td>
-
                         <td>{{ $category->description ?: '-' }}</td>
-
                         <td>
                             <span class="badge bg-primary-subtle text-primary rounded-pill px-3">
                                 {{ $category->items_count }} Barang
                             </span>
                         </td>
-
                         <td>{{ $category->created_at->format('d/m/Y') }}</td>
-
                         <td>
                             <div class="d-flex gap-1">
-                                <a href="{{ route('categories.edit', $category) }}"
-                                   class="btn btn-sm btn-outline-warning"
-                                   title="Edit">
+                                <a href="{{ route('categories.edit', $category) }}" class="btn btn-sm btn-outline-warning" title="Edit">
                                     <i class="bi bi-pencil"></i>
                                 </a>
-
-                                <form action="{{ route('categories.destroy', $category) }}"
-                                      method="POST"
+                                <form action="{{ route('categories.destroy', $category) }}" method="POST"
                                       onsubmit="return confirm('Yakin ingin menghapus kategori ini?')">
                                     @csrf
                                     @method('DELETE')
-
-                                    <button type="submit"
-                                        class="btn btn-sm btn-outline-danger"
-                                        title="Hapus">
+                                    <button type="submit" class="btn btn-sm btn-outline-danger" title="Hapus">
                                         <i class="bi bi-trash"></i>
                                     </button>
                                 </form>
@@ -106,32 +83,28 @@
     </div>
 </div>
 
+@endsection
+
 @push('scripts')
-<link rel="stylesheet" href="https://cdn.datatables.net/2.3.0/css/dataTables.dataTables.min.css">
+<link rel="stylesheet" href="https://cdn.datatables.net/2.3.0/css/dataTables.bootstrap5.min.css">
 <script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
 <script src="https://cdn.datatables.net/2.3.0/js/dataTables.min.js"></script>
-
+<script src="https://cdn.datatables.net/2.3.0/js/dataTables.bootstrap5.min.js"></script>
 <script>
-    $(document).ready(function () {
-        $('#categoryTable').DataTable({
-            pageLength: 10,
-            ordering: true,
-            searching: true,
-            paging: true,
-            language: {
-                search: "Cari:",
-                lengthMenu: "Tampilkan _MENU_ data",
-                info: "Menampilkan _START_ sampai _END_ dari _TOTAL_ data",
-                emptyTable: "Belum ada kategori",
-                zeroRecords: "Kategori tidak ditemukan",
-                paginate: {
-                    previous: "Sebelumnya",
-                    next: "Selanjutnya"
-                }
-            }
-        });
+$(document).ready(function () {
+    $('#categoryTable').DataTable({
+        pageLength: 10,
+        columnDefs: [{ orderable: false, targets: [0, 5] }],
+        language: {
+            search: "Cari:",
+            lengthMenu: "Tampilkan _MENU_ data",
+            info: "Menampilkan _START_ sampai _END_ dari _TOTAL_ data",
+            infoEmpty: "Menampilkan 0 data",
+            emptyTable: "Belum ada kategori",
+            zeroRecords: "Kategori tidak ditemukan",
+            paginate: { previous: "Sebelumnya", next: "Selanjutnya" }
+        }
     });
+});
 </script>
 @endpush
-
-@endsection

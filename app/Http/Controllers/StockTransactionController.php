@@ -16,11 +16,22 @@ use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 
 class StockTransactionController extends Controller
 {
-    public function index()
+    public function index(Request $request)
     {
-        $transactions = StockTransaction::with(['item', 'user'])
-            ->orderByDesc('transaction_date')
-            ->get();
+        $query = StockTransaction::with(['item', 'user'])
+            ->orderByDesc('transaction_date');
+
+        if ($request->filled('start_date')) {
+            $query->whereDate('transaction_date', '>=', $request->start_date);
+        }
+        if ($request->filled('end_date')) {
+            $query->whereDate('transaction_date', '<=', $request->end_date);
+        }
+        if ($request->filled('type') && in_array($request->type, ['masuk', 'keluar', 'opname'], true)) {
+            $query->where('transaction_type', $request->type);
+        }
+
+        $transactions = $query->get();
 
         return view('transactions.index', compact('transactions'));
     }
@@ -136,6 +147,9 @@ class StockTransactionController extends Controller
         if ($request->filled('end_date')) {
             $query->whereDate('transaction_date', '<=', $request->end_date);
         }
+        if ($request->filled('type') && in_array($request->type, ['masuk', 'keluar', 'opname'], true)) {
+            $query->where('transaction_type', $request->type);
+        }
 
         $rows = $query->get();
 
@@ -143,7 +157,6 @@ class StockTransactionController extends Controller
         $sheet = $spreadsheet->getActiveSheet();
         $sheet->setTitle('Laporan Transaksi');
 
-        // 1. Kop Judul Laporan
         $sheet->mergeCells('A1:K1');
         $sheet->setCellValue('A1', 'LAPORAN MUTASI INVENTORI & PENJUALAN — STOCKIFY POS');
         $sheet->getStyle('A1')->applyFromArray([
@@ -158,7 +171,7 @@ class StockTransactionController extends Controller
             : 'Semua Periode';
 
         $sheet->mergeCells('A2:K2');
-        $sheet->setCellValue('A2', "Periode: {$periode}   |   Dicetak: " . now()->format('d/m/Y H:i') . '   |   Oleh: ' . auth()->user()->name);
+        $sheet->setCellValue('A2', "Periode: {$periode}   |   Dicetak: " . now()->format('d/m/Y H:i') . ' WIB   |   Oleh: ' . auth()->user()->name);
         $sheet->getStyle('A2')->applyFromArray([
             'font' => ['italic' => true, 'size' => 10, 'color' => ['rgb' => '475569']],
             'fill' => ['fillType' => Fill::FILL_SOLID, 'startColor' => ['rgb' => 'EBF2FF']],
@@ -166,7 +179,6 @@ class StockTransactionController extends Controller
         ]);
         $sheet->getRowDimension(2)->setRowHeight(22);
 
-        // 2. Header Tabel (Baris 4)
         $headers = [
             'A' => 'No',
             'B' => 'Tanggal & Waktu',
@@ -194,7 +206,6 @@ class StockTransactionController extends Controller
         $sheet->getRowDimension(4)->setRowHeight(24);
         $sheet->freezePane('A5');
 
-        // 3. Isi Data Transaksi
         $startDataRow = 5;
         $rowNum = $startDataRow;
 
@@ -214,14 +225,12 @@ class StockTransactionController extends Controller
             $sheet->setCellValueExplicit("J{$rowNum}", (string) ($tx->user->name ?? '-'), DataType::TYPE_STRING);
             $sheet->setCellValueExplicit("K{$rowNum}", (string) ($tx->notes ?: '-'), DataType::TYPE_STRING);
 
-            // Zebra striping halus
             if ($index % 2 === 1) {
                 $sheet->getStyle("A{$rowNum}:K{$rowNum}")->getFill()
                     ->setFillType(Fill::FILL_SOLID)
                     ->getStartColor()->setRGB('F8FAFC');
             }
 
-            // Warna status Jenis
             $badgeColors = match ($tx->transaction_type) {
                 'masuk' => ['bg' => 'DCF7E9', 'fg' => '16864C'],
                 'keluar' => ['bg' => 'FFE3E8', 'fg' => 'D63352'],
@@ -249,7 +258,6 @@ class StockTransactionController extends Controller
             $sheet->getStyle("H{$startDataRow}:I{$lastDataRow}")->getNumberFormat()->setFormatCode('"Rp "#,##0');
         }
 
-        // 4. Baris TOTAL (menggunakan rumus asli Excel =SUM)
         $totalRow = $rowNum;
         $sheet->mergeCells("A{$totalRow}:E{$totalRow}");
         $sheet->setCellValue("A{$totalRow}", 'TOTAL KESELURUHAN');
@@ -267,7 +275,6 @@ class StockTransactionController extends Controller
         $sheet->getStyle("I{$totalRow}")->getNumberFormat()->setFormatCode('"Rp "#,##0');
         $sheet->getRowDimension($totalRow)->setRowHeight(26);
 
-        // 5. Auto-size semua kolom agar tidak ada teks terpotong
         foreach (array_keys($headers) as $col) {
             $sheet->getColumnDimension($col)->setAutoSize(true);
         }

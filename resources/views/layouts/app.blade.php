@@ -24,7 +24,7 @@
         body {
             margin: 0;
             background: var(--bg);
-            font-family: 'Segoe UI', sans-serif;
+            font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
             color: #1c2940;
         }
 
@@ -36,14 +36,16 @@
             position: fixed;
             left: 0;
             top: 0;
-            padding: 24px 15px;
+            bottom: 0;
+            overflow-y: auto;
+            padding: 22px 14px;
             z-index: 1020;
         }
 
         .brand {
-            font-size: 22px;
+            font-size: 21px;
             font-weight: 700;
-            padding: 5px 12px 25px;
+            padding: 4px 12px 22px;
         }
 
         .brand i {
@@ -52,13 +54,15 @@
         }
 
         .nav-link-custom {
-            display: block;
+            display: flex;
+            align-items: center;
             color: #d3dcec;
-            padding: 12px 15px;
+            padding: 11px 14px;
             text-decoration: none;
             border-radius: 12px;
-            margin-bottom: 6px;
-            transition: .2s;
+            margin-bottom: 5px;
+            transition: .18s;
+            font-size: 14.5px;
         }
 
         .nav-link-custom:hover,
@@ -74,7 +78,7 @@
 
         .topbar {
             background: white;
-            padding: 15px 28px;
+            padding: 14px 26px;
             border-bottom: 1px solid #e8edf5;
             position: sticky;
             top: 0;
@@ -82,7 +86,7 @@
         }
 
         .page-content {
-            padding: 26px;
+            padding: 24px;
         }
 
         .stat-card, .content-card {
@@ -93,7 +97,7 @@
         }
 
         .stat-card {
-            padding: 22px;
+            padding: 20px;
             height: 100%;
         }
 
@@ -111,17 +115,31 @@
             background: #f3f6fb;
             color: #526078;
             border: none;
-            padding: 13px;
+            padding: 12px;
+            white-space: nowrap;
         }
 
         .table tbody td {
-            padding: 12px;
+            padding: 11px 12px;
             vertical-align: middle;
         }
 
-        .form-control, .form-select {
+        /* Fix panah ganda dropdown pada semua browser & WebView Android */
+        .form-control {
             border-radius: 10px;
             padding: 10px 13px;
+        }
+
+        .form-select {
+            border-radius: 10px;
+            padding: 10px 2.25rem 10px 13px;
+            appearance: none;
+            -webkit-appearance: none;
+            -moz-appearance: none;
+        }
+
+        .form-select-sm {
+            padding: 6px 2rem 6px 10px;
         }
 
         .badge-stock-low {
@@ -134,12 +152,11 @@
             color: #16864c;
         }
 
-        /* Mobile Bottom Navigation Bar (hanya muncul di layar HP <= 768px) */
         .mobile-nav {
             display: none;
         }
 
-        @media (max-width: 768px) {
+        @media (max-width: 991.98px) {
             .sidebar {
                 display: none;
             }
@@ -154,7 +171,7 @@
             }
 
             .topbar {
-                padding: 12px 14px;
+                padding: 11px 14px;
             }
 
             .mobile-nav {
@@ -173,18 +190,26 @@
                 padding-bottom: env(safe-area-inset-bottom);
             }
 
-            .mobile-nav a {
+            .mobile-nav a,
+            .mobile-nav button {
                 text-decoration: none;
+                background: none;
+                border: none;
                 color: #64748b;
                 font-size: 11px;
                 display: flex;
                 flex-direction: column;
                 align-items: center;
+                justify-content: center;
+                min-width: 54px;
+                min-height: 48px;
                 gap: 2px;
                 font-weight: 600;
+                padding: 4px;
             }
 
-            .mobile-nav a i {
+            .mobile-nav a i,
+            .mobile-nav button i {
                 font-size: 20px;
             }
 
@@ -193,15 +218,13 @@
             }
 
             .mobile-nav .mobile-fab {
-                width: 52px;
-                height: 52px;
+                width: 54px;
+                height: 54px;
+                min-width: 54px;
                 border-radius: 50%;
                 background: var(--blue);
                 color: #fff !important;
-                display: flex;
-                align-items: center;
-                justify-content: center;
-                margin-top: -24px;
+                margin-top: -22px;
                 box-shadow: 0 6px 16px rgba(52, 120, 246, 0.4);
             }
 
@@ -212,69 +235,140 @@
     </style>
 </head>
 <body>
+@php
+    $txType = request()->routeIs('transactions.create') ? request('type', 'masuk') : null;
+    $isAdmin = auth()->user()->role === 'admin';
+@endphp
 
+    <!-- Sidebar Desktop -->
     <aside class="sidebar">
         <div class="brand">
             <i class="bi bi-box-seam"></i>
             <span>Stockify POS</span>
         </div>
 
-        <a href="{{ route('dashboard') }}"
-           class="nav-link-custom {{ request()->routeIs('dashboard') ? 'active' : '' }}">
-            <i class="bi bi-house me-2"></i>
-            <span>Dashboard</span>
+        <a href="{{ route('dashboard') }}" class="nav-link-custom {{ request()->routeIs('dashboard') ? 'active' : '' }}">
+            <i class="bi bi-house me-2"></i><span>Dashboard</span>
         </a>
 
-        <a href="{{ route('pos.index') }}"
-           class="nav-link-custom {{ request()->routeIs('pos.*') ? 'active' : '' }}">
-            <i class="bi bi-cart-check me-2"></i>
-            <span>Kasir POS</span>
+        <a href="{{ route('pos.index') }}" class="nav-link-custom {{ request()->routeIs('pos.index') ? 'active' : '' }}">
+            <i class="bi bi-cart-check me-2"></i><span>Kasir POS</span>
         </a>
 
-        <a href="{{ route('items.index') }}"
-           class="nav-link-custom {{ request()->routeIs('items.*') ? 'active' : '' }}">
-            <i class="bi bi-box me-2"></i>
-            <span>Data Barang</span>
+        <a href="{{ route('pos.history') }}" class="nav-link-custom {{ request()->routeIs('pos.history', 'pos.receipt') ? 'active' : '' }}">
+            <i class="bi bi-receipt me-2"></i><span>Riwayat Struk POS</span>
         </a>
 
-        @if(auth()->user()->role === 'admin')
-            <a href="{{ route('categories.index') }}"
-                class="nav-link-custom {{ request()->routeIs('categories.*') ? 'active' : '' }}">
-                <i class="bi bi-tags me-2"></i>
-                <span>Kategori</span>
+        <a href="{{ route('items.index') }}" class="nav-link-custom {{ request()->routeIs('items.*') ? 'active' : '' }}">
+            <i class="bi bi-box me-2"></i><span>Data Barang</span>
+        </a>
+
+        @if($isAdmin)
+            <a href="{{ route('categories.index') }}" class="nav-link-custom {{ request()->routeIs('categories.*') ? 'active' : '' }}">
+                <i class="bi bi-tags me-2"></i><span>Kategori</span>
             </a>
         @endif
 
-        <hr class="border-secondary">
+        <hr class="border-secondary my-2">
 
-        <a href="{{ route('transactions.create', ['type' => 'masuk']) }}" class="nav-link-custom">
-            <i class="bi bi-box-arrow-in-down me-2"></i>
-            <span>Barang Masuk</span>
+        <a href="{{ route('transactions.create', ['type' => 'masuk']) }}" class="nav-link-custom {{ $txType === 'masuk' ? 'active' : '' }}">
+            <i class="bi bi-box-arrow-in-down me-2"></i><span>Barang Masuk</span>
         </a>
 
-        <a href="{{ route('transactions.create', ['type' => 'keluar']) }}" class="nav-link-custom">
-            <i class="bi bi-box-arrow-up me-2"></i>
-            <span>Barang Keluar</span>
+        <a href="{{ route('transactions.create', ['type' => 'keluar']) }}" class="nav-link-custom {{ $txType === 'keluar' ? 'active' : '' }}">
+            <i class="bi bi-box-arrow-up me-2"></i><span>Barang Keluar</span>
         </a>
 
-        @if(auth()->user()->role === 'admin')
-            <a href="{{ route('transactions.create', ['type' => 'opname']) }}" class="nav-link-custom">
-                <i class="bi bi-clipboard-check me-2"></i>
-                <span>Stock Opname</span>
+        @if($isAdmin)
+            <a href="{{ route('transactions.create', ['type' => 'opname']) }}" class="nav-link-custom {{ $txType === 'opname' ? 'active' : '' }}">
+                <i class="bi bi-clipboard-check me-2"></i><span>Stock Opname</span>
             </a>
         @endif
 
-        <a href="{{ route('transactions.index') }}"
-            class="nav-link-custom {{ request()->routeIs('transactions.index') ? 'active' : '' }}">
-            <i class="bi bi-clock-history me-2"></i>
-            <span>Riwayat Transaksi</span>
+        <a href="{{ route('transactions.index') }}" class="nav-link-custom {{ request()->routeIs('transactions.index') ? 'active' : '' }}">
+            <i class="bi bi-clock-history me-2"></i><span>Riwayat Mutasi</span>
         </a>
+
+        @if($isAdmin)
+            <hr class="border-secondary my-2">
+            <a href="{{ route('users.index') }}" class="nav-link-custom {{ request()->routeIs('users.*') ? 'active' : '' }}">
+                <i class="bi bi-people me-2"></i><span>Kelola Akun</span>
+            </a>
+        @endif
     </aside>
+
+    <!-- Offcanvas Menu Lengkap untuk HP / Tablet / APK -->
+    <div class="offcanvas offcanvas-start text-bg-dark" tabindex="-1" id="mobileMenuDrawer" style="width:275px;background:#17243d !important;">
+        <div class="offcanvas-header border-bottom border-secondary">
+            <h5 class="offcanvas-title fw-bold">
+                <i class="bi bi-box-seam text-primary me-2"></i>Stockify POS
+            </h5>
+            <button type="button" class="btn-close btn-close-white" data-bs-dismiss="offcanvas" aria-label="Tutup Menu"></button>
+        </div>
+        <div class="offcanvas-body d-flex flex-column justify-content-between">
+            <div>
+                <div class="p-2 mb-3 rounded-3" style="background:rgba(255,255,255,0.08);">
+                    <div class="fw-semibold small">{{ auth()->user()->name }}</div>
+                    <span class="badge bg-primary text-uppercase" style="font-size:10px;">{{ auth()->user()->role }}</span>
+                </div>
+
+                <a href="{{ route('dashboard') }}" class="nav-link-custom {{ request()->routeIs('dashboard') ? 'active' : '' }}">
+                    <i class="bi bi-house me-2"></i>Dashboard
+                </a>
+                <a href="{{ route('pos.index') }}" class="nav-link-custom {{ request()->routeIs('pos.index') ? 'active' : '' }}">
+                    <i class="bi bi-cart-check me-2"></i>Kasir POS
+                </a>
+                <a href="{{ route('pos.history') }}" class="nav-link-custom {{ request()->routeIs('pos.history', 'pos.receipt') ? 'active' : '' }}">
+                    <i class="bi bi-receipt me-2"></i>Riwayat Struk POS
+                </a>
+                <a href="{{ route('items.index') }}" class="nav-link-custom {{ request()->routeIs('items.*') ? 'active' : '' }}">
+                    <i class="bi bi-box me-2"></i>Data Barang
+                </a>
+                @if($isAdmin)
+                    <a href="{{ route('categories.index') }}" class="nav-link-custom {{ request()->routeIs('categories.*') ? 'active' : '' }}">
+                        <i class="bi bi-tags me-2"></i>Kategori
+                    </a>
+                @endif
+
+                <hr class="border-secondary my-2">
+
+                <a href="{{ route('transactions.create', ['type' => 'masuk']) }}" class="nav-link-custom {{ $txType === 'masuk' ? 'active' : '' }}">
+                    <i class="bi bi-box-arrow-in-down me-2"></i>Barang Masuk
+                </a>
+                <a href="{{ route('transactions.create', ['type' => 'keluar']) }}" class="nav-link-custom {{ $txType === 'keluar' ? 'active' : '' }}">
+                    <i class="bi bi-box-arrow-up me-2"></i>Barang Keluar
+                </a>
+                @if($isAdmin)
+                    <a href="{{ route('transactions.create', ['type' => 'opname']) }}" class="nav-link-custom {{ $txType === 'opname' ? 'active' : '' }}">
+                        <i class="bi bi-clipboard-check me-2"></i>Stock Opname
+                    </a>
+                @endif
+                <a href="{{ route('transactions.index') }}" class="nav-link-custom {{ request()->routeIs('transactions.index') ? 'active' : '' }}">
+                    <i class="bi bi-clock-history me-2"></i>Riwayat Mutasi
+                </a>
+                @if($isAdmin)
+                    <hr class="border-secondary my-2">
+                    <a href="{{ route('users.index') }}" class="nav-link-custom {{ request()->routeIs('users.*') ? 'active' : '' }}">
+                        <i class="bi bi-people me-2"></i>Kelola Akun
+                    </a>
+                @endif
+            </div>
+
+            <form action="{{ route('logout') }}" method="POST" class="mt-3 pt-3 border-top border-secondary">
+                @csrf
+                <button type="submit" class="btn btn-outline-danger w-100 btn-sm">
+                    <i class="bi bi-box-arrow-right me-1"></i> Keluar Akun
+                </button>
+            </form>
+        </div>
+    </div>
 
     <div class="main-content">
         <header class="topbar d-flex justify-content-between align-items-center gap-2">
             <div class="fw-bold text-dark d-flex align-items-center gap-2">
-                <i class="bi bi-box-seam text-primary d-md-none fs-5"></i>
+                <button type="button" class="btn btn-light border btn-sm d-lg-none" data-bs-toggle="offcanvas" data-bs-target="#mobileMenuDrawer" aria-label="Buka Menu">
+                    <i class="bi bi-list fs-5"></i>
+                </button>
                 <span class="d-none d-sm-inline text-secondary fw-normal">Sistem Inventori & Kasir POS</span>
                 <span class="d-sm-none">Stockify POS</span>
             </div>
@@ -310,26 +404,33 @@
                 </div>
             @endif
 
+            @if(session('error'))
+                <div class="alert alert-danger alert-dismissible fade show">
+                    {{ session('error') }}
+                    <button class="btn-close" data-bs-dismiss="alert"></button>
+                </div>
+            @endif
+
             @yield('content')
         </main>
     </div>
 
-    <!-- Bottom Navigation Bar Khusus Mobile -->
+    <!-- Bottom Navigation Bar Mobile / Tablet / APK -->
     <nav class="mobile-nav">
         <a href="{{ route('dashboard') }}" class="{{ request()->routeIs('dashboard') ? 'active' : '' }}">
             <i class="bi bi-house"></i>
             <span>Home</span>
         </a>
-        <a href="{{ route('pos.index') }}" class="{{ request()->routeIs('pos.*') ? 'active' : '' }}">
+        <a href="{{ route('pos.index') }}" class="{{ request()->routeIs('pos.index') ? 'active' : '' }}">
             <i class="bi bi-cart-check"></i>
             <span>Kasir</span>
         </a>
-        @if(auth()->user()->role === 'admin')
-            <a href="{{ route('items.create') }}" class="mobile-fab" title="Foto Barang AI">
+        @if($isAdmin)
+            <a href="{{ route('items.create') }}" class="mobile-fab" aria-label="Foto Barang AI" title="Foto Barang AI">
                 <i class="bi bi-camera"></i>
             </a>
         @else
-            <a href="{{ route('pos.index') }}" class="mobile-fab" title="Scan Kasir">
+            <a href="{{ route('pos.index') }}" class="mobile-fab" aria-label="Scan Kasir" title="Scan Kasir">
                 <i class="bi bi-qr-code-scan"></i>
             </a>
         @endif
@@ -337,10 +438,10 @@
             <i class="bi bi-box"></i>
             <span>Barang</span>
         </a>
-        <a href="{{ route('transactions.index') }}" class="{{ request()->routeIs('transactions.*') ? 'active' : '' }}">
-            <i class="bi bi-clock-history"></i>
-            <span>Riwayat</span>
-        </a>
+        <button type="button" data-bs-toggle="offcanvas" data-bs-target="#mobileMenuDrawer" aria-label="Menu Lainnya">
+            <i class="bi bi-grid"></i>
+            <span>Menu</span>
+        </button>
     </nav>
 
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
@@ -364,6 +465,13 @@
             deferredPrompt = null;
             installBtn.classList.add('d-none');
         });
+
+        // Bridge cetak native untuk Android APK (jika dibuka dari APK Stockify POS)
+        if (window.AndroidBridge && typeof window.AndroidBridge.printPage === 'function') {
+            window.print = function () {
+                window.AndroidBridge.printPage();
+            };
+        }
     </script>
     @stack('scripts')
 </body>

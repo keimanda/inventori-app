@@ -19,14 +19,10 @@
     <p class="text-secondary">
         @if($type === 'masuk') Catat barang baru/restock dari supplier ke gudang.
         @elseif($type === 'keluar') Catat barang yang keluar dari gudang.
-        @else Masukkan jumlah stok fisik hasil hitung ulang beserta alasan selisihnya (rusak/expired/hilang).
+        @else Masukkan jumlah stok fisik hasil hitung ulang beserta alasan selisihnya.
         @endif
     </p>
 </div>
-
-@if(session('error'))
-    <div class="alert alert-danger">{{ session('error') }}</div>
-@endif
 
 @if($errors->any())
     <div class="alert alert-danger">
@@ -41,17 +37,20 @@
 <div class="content-card">
     <form action="{{ route('transactions.store') }}" method="POST">
         @csrf
-
         <input type="hidden" name="transaction_type" value="{{ $type }}">
 
         <div class="row g-3">
             <div class="col-md-6">
-                <label class="form-label fw-semibold">Pilih Barang</label>
-                <select name="item_id" class="form-select" required>
+                <label class="form-label fw-semibold">Pilih Barang <span class="text-danger">*</span></label>
+                <input type="text" id="itemSearchFilter" class="form-control form-control-sm mb-2"
+                       placeholder="Ketik nama / kode / barcode untuk menyaring daftar...">
+                <select name="item_id" id="itemSelect" class="form-select" required>
                     <option value="">-- Pilih Barang --</option>
                     @foreach($items as $item)
-                        <option value="{{ $item->id }}" {{ old('item_id') == $item->id ? 'selected' : '' }}>
-                            {{ $item->item_code }} - {{ $item->name }} (Stok Sistem: {{ $item->stock }} {{ $item->unit }})
+                        <option value="{{ $item->id }}"
+                                data-search="{{ strtolower($item->name . ' ' . $item->item_code . ' ' . $item->barcode) }}"
+                                {{ old('item_id') == $item->id ? 'selected' : '' }}>
+                            {{ $item->item_code }} - {{ $item->name }} (Stok: {{ $item->stock }} {{ $item->unit }})
                         </option>
                     @endforeach
                 </select>
@@ -64,7 +63,7 @@
 
             <div class="col-md-6">
                 <label class="form-label fw-semibold">
-                    {{ $type === 'opname' ? 'Stok Fisik Sebenarnya' : 'Jumlah Barang' }}
+                    {{ $type === 'opname' ? 'Stok Fisik Sebenarnya' : 'Jumlah Barang' }} <span class="text-danger">*</span>
                 </label>
                 <input type="number" name="quantity" class="form-control"
                     value="{{ old('quantity') }}"
@@ -73,17 +72,22 @@
             </div>
 
             <div class="col-md-6">
-                <label class="form-label fw-semibold">Tanggal Transaksi</label>
+                <label class="form-label fw-semibold">Tanggal & Jam (WIB) <span class="text-danger">*</span></label>
                 <input type="datetime-local" name="transaction_date" class="form-control"
                     value="{{ old('transaction_date', now()->format('Y-m-d\TH:i')) }}" required>
             </div>
 
             <div class="col-12">
                 <label class="form-label fw-semibold">
-                    Catatan {{ $type === 'opname' ? '(Wajib isi alasan selisih)' : '(Opsional)' }}
+                    Catatan
+                    @if($type === 'opname')
+                        <span class="text-danger">*</span> <small class="text-secondary">(Wajib isi alasan selisih)</small>
+                    @else
+                        <small class="text-secondary">(Opsional)</small>
+                    @endif
                 </label>
                 <textarea name="notes" class="form-control" rows="3" {{ $type === 'opname' ? 'required' : '' }}
-                    placeholder="{{ $type === 'opname' ? 'Contoh: 2 pcs kemasan robek / kadaluwarsa saat cek gudang' : 'Contoh: Restock dari Supplier ABC' }}">{{ old('notes') }}</textarea>
+                    placeholder="{{ $type === 'opname' ? 'Contoh: 2 pcs kemasan robek / kadaluwarsa saat cek gudang' : 'Contoh: Restock dari Supplier ABC / No. Faktur #123' }}">{{ old('notes') }}</textarea>
             </div>
         </div>
 
@@ -97,3 +101,17 @@
 </div>
 
 @endsection
+
+@push('scripts')
+<script>
+document.getElementById('itemSearchFilter').addEventListener('input', function () {
+    const q = this.value.trim().toLowerCase();
+    const select = document.getElementById('itemSelect');
+    Array.from(select.options).forEach((opt, i) => {
+        if (i === 0) return;
+        const hay = opt.dataset.search || opt.textContent.toLowerCase();
+        opt.hidden = q !== '' && !hay.includes(q);
+    });
+});
+</script>
+@endpush

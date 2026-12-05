@@ -20,9 +20,18 @@ class Item extends Model
         'sell_price',
         'stock',
         'minimum_stock',
+        'rack_location',
+        'expiry_date',
         'description',
         'image_data',
     ];
+
+    protected function casts(): array
+    {
+        return [
+            'expiry_date' => 'date',
+        ];
+    }
 
     public function category()
     {
@@ -34,10 +43,20 @@ class Item extends Model
         return $this->hasMany(StockTransaction::class);
     }
 
-    public function getStockStatusAttribute()
+    public function getStockStatusAttribute(): string
     {
-        return $this->stock <= $this->minimum_stock
-            ? 'Menipis'
-            : 'Aman';
+        return $this->stock <= $this->minimum_stock ? 'Menipis' : 'Aman';
+    }
+
+    public function getIsExpiredAttribute(): bool
+    {
+        return $this->expiry_date !== null && $this->expiry_date->isPast();
+    }
+
+    public function getIsExpiringSoonAttribute(): bool
+    {
+        return $this->expiry_date !== null
+            && ! $this->expiry_date->isPast()
+            && $this->expiry_date->lte(now()->addDays(30));
     }
 }
