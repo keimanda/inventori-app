@@ -32,15 +32,15 @@ class UserController extends Controller
             'password.confirmed' => 'Konfirmasi password tidak cocok.',
         ]);
 
-        User::create([
-            'name' => $validated['name'],
-            'email' => strtolower($validated['email']),
-            'role' => $validated['role'],
-            'password' => Hash::make($validated['password']),
-        ]);
+        $user = new User();
+        $user->name = $validated['name'];
+        $user->email = strtolower($validated['email']);
+        $user->role = $validated['role'];
+        $user->password = Hash::make($validated['password']);
+        $user->save();
 
         return redirect()->route('users.index')
-            ->with('success', "Akun {$validated['name']} ({$validated['role']}) berhasil ditambahkan!");
+            ->with('success', "Akun {$user->name} ({$user->role}) berhasil ditambahkan!");
     }
 
     public function update(Request $request, User $user)
@@ -64,11 +64,6 @@ class UserController extends Controller
             return back()->with('error', 'Anda tidak dapat menurunkan role akun Anda sendiri.');
         }
 
-        $data = [
-            'name' => $validated['name'],
-            'role' => $validated['role'],
-        ];
-
         if (! empty($validated['password'])) {
             $isSelf = $user->id === auth()->id();
             $targetHash = $isSelf ? $user->password : auth()->user()->password;
@@ -81,10 +76,12 @@ class UserController extends Controller
                 return back()->with('error', $msg);
             }
 
-            $data['password'] = Hash::make($validated['password']);
+            $user->password = Hash::make($validated['password']);
         }
 
-        $user->update($data);
+        $user->name = $validated['name'];
+        $user->role = $validated['role'];
+        $user->save();
 
         return redirect()->route('users.index')
             ->with('success', "Akun {$user->name} berhasil diperbarui!");
