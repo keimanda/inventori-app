@@ -21,6 +21,9 @@
             <a href="{{ route('transactions.create', ['type' => 'opname']) }}" class="btn btn-warning btn-sm">
                 <i class="bi bi-clipboard-check me-1"></i> Stock Opname
             </a>
+            <a href="{{ route('users.index') }}#resetDataSection" class="btn btn-outline-danger btn-sm" title="Kosongkan Riwayat / Reset Data">
+                <i class="bi bi-trash3 me-1"></i> Reset Data
+            </a>
         @endif
     </div>
 </div>
