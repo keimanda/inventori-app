@@ -94,7 +94,7 @@
                 </div>
                 <div class="mb-3">
                     <label class="form-label fw-semibold small">Email Login <span class="text-danger">*</span></label>
-                    <input type="email" name="email" class="form-control" required placeholder="contoh: kasir2@stockify.app">
+                    <input type="email" name="email" class="form-control" required placeholder="Masukkan email akun">
                 </div>
                 <div class="mb-3">
                     <label class="form-label fw-semibold small">Role / Hak Akses <span class="text-danger">*</span></label>

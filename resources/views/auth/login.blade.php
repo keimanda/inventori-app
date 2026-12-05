@@ -50,7 +50,7 @@
             <div class="mb-3">
                 <label for="email" class="form-label fw-semibold">Email</label>
                 <input type="email" id="email" name="email" class="form-control"
-                       value="{{ old('email') }}" placeholder="contoh: admin@stockify.app" required autofocus>
+                       value="{{ old('email') }}" placeholder="Masukkan email" autocomplete="username" required autofocus>
             </div>
 
             <div class="mb-3">
