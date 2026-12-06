@@ -4,58 +4,108 @@
 
 @section('content')
 
-<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
-    <div>
-        <h2 class="fw-bold mb-0">Kasir POS</h2>
-        <small class="text-secondary">Tap produk atau scan barcode untuk masuk keranjang.</small>
-    </div>
+<style>
+    .pos-tile {
+        border: 1px solid var(--border);
+        border-radius: 14px;
+        background: #fff;
+        padding: 9px;
+        cursor: pointer;
+        transition: transform .12s ease, border-color .15s ease, box-shadow .15s ease;
+        user-select: none;
+    }
+    .pos-tile:hover {
+        border-color: #93c5fd;
+        box-shadow: 0 6px 18px rgba(26, 86, 219, 0.08);
+    }
+    .pos-tile:active {
+        transform: scale(0.97);
+    }
+    .pay-pill {
+        flex: 1;
+        text-align: center;
+        padding: 7px 6px;
+        border-radius: 9px;
+        border: 1px solid var(--border);
+        background: #fff;
+        font-size: 12px;
+        font-weight: 700;
+        color: #475569;
+        cursor: pointer;
+        transition: all .15s ease;
+    }
+    .pay-pill.active {
+        background: var(--brand-soft);
+        border-color: var(--brand);
+        color: var(--brand);
+    }
+    .quick-cash-btn {
+        padding: 4px 9px;
+        border-radius: 7px;
+        border: 1px solid var(--border);
+        background: #f8fafc;
+        font-size: 11.5px;
+        font-weight: 600;
+        color: #334155;
+        cursor: pointer;
+    }
+    .quick-cash-btn:hover {
+        background: var(--brand-soft);
+        border-color: #bfdbfe;
+        color: var(--brand);
+    }
+</style>
+
+<div class="page-header mb-3">
+    <h1 class="page-title">Kasir POS</h1>
     <div class="d-flex gap-2">
-        <a href="{{ route('pos.history') }}" class="btn btn-outline-secondary btn-sm">
-            <i class="bi bi-receipt me-1"></i> Riwayat Struk
+        <a href="{{ route('pos.history') }}" class="btn btn-soft btn-sm">
+            <i class="bi bi-receipt me-1"></i> Struk
         </a>
         <button type="button" class="btn btn-primary btn-sm" id="btnToggleScanner">
-            <i class="bi bi-qr-code-scan me-1"></i> Scan Kamera
+            <i class="bi bi-qr-code-scan me-1"></i> Scan
         </button>
     </div>
 </div>
 
 <div id="posScannerWrap" class="content-card mb-3 d-none">
     <div class="d-flex justify-content-between align-items-center mb-2">
-        <span class="fw-semibold text-primary small"><i class="bi bi-camera me-1"></i>Arahkan kamera ke barcode barang</span>
-        <button type="button" class="btn btn-sm btn-outline-danger" id="btnStopScanner">Tutup Kamera</button>
+        <span class="fw-semibold text-primary small"><i class="bi bi-camera me-1"></i>Scanner Barcode</span>
+        <button type="button" class="btn btn-sm btn-soft text-danger" id="btnStopScanner">Tutup</button>
     </div>
     <div id="posBarcodeReader" style="max-width:340px;"></div>
     <div id="posScanMsg" class="small mt-2 fw-semibold"></div>
 </div>
 
-<!-- Antrean Diparkir (Hold Cart) -->
 <div id="heldCartsWrap" class="mb-3 d-none">
-    <div class="alert alert-info py-2 px-3 d-flex justify-content-between align-items-center flex-wrap gap-2 mb-0">
-        <span class="small fw-semibold"><i class="bi bi-pause-circle me-1"></i>Antrean Diparkir:</span>
-        <div id="heldCartsList" class="d-flex flex-wrap gap-2"></div>
+    <div class="d-flex align-items-center flex-wrap gap-2 p-2 px-3 rounded-3" style="background:#eff6ff;border:1px solid #bfdbfe;">
+        <span class="small fw-bold text-primary"><i class="bi bi-pause-circle me-1"></i>Diparkir:</span>
+        <div id="heldCartsList" class="d-flex flex-wrap gap-1"></div>
     </div>
 </div>
 
 <div class="row g-3">
-    <!-- Katalog Produk -->
-    <div class="col-lg-7">
+    <!-- Katalog Produk (Moka-style Search + Category Chips + Product Tiles) -->
+    <div class="col-lg-7 col-xl-8">
         <div class="content-card">
-            <div class="row g-2 mb-3">
-                <div class="col-sm-7">
-                    <input type="text" id="posSearch" class="form-control"
-                           placeholder="Cari nama / kode / barcode...">
-                </div>
-                <div class="col-sm-5">
-                    <select id="posCategoryFilter" class="form-select">
-                        <option value="">Semua Kategori</option>
-                        @foreach($categories as $cat)
-                            <option value="{{ $cat->id }}">{{ $cat->name }}</option>
-                        @endforeach
-                    </select>
-                </div>
+            <div class="input-group mb-2">
+                <span class="input-group-text bg-white border-end-0" style="border-radius:10px 0 0 10px;border-color:#dce3ee;">
+                    <i class="bi bi-search text-secondary"></i>
+                </span>
+                <input type="text" id="posSearch" class="form-control border-start-0 ps-0"
+                       style="border-radius:0 10px 10px 0;"
+                       placeholder="Cari produk atau scan barcode...">
             </div>
 
-            <div class="row g-2" id="posCatalog" style="max-height:65vh;overflow-y:auto;">
+            <!-- Category Pills (Horizontal Scroll) -->
+            <div class="scroll-x-clean mb-3" id="posCategoryPills">
+                <button type="button" class="pill-chip active" data-cat="">Semua</button>
+                @foreach($categories as $cat)
+                    <button type="button" class="pill-chip" data-cat="{{ $cat->id }}">{{ $cat->name }}</button>
+                @endforeach
+            </div>
+
+            <div class="row g-2" id="posCatalog" style="max-height:64vh;overflow-y:auto;">
                 @forelse($items as $item)
                     @php
                         $itemJson = json_encode([
@@ -68,21 +118,20 @@
                             'unit' => $item->unit,
                         ]);
                     @endphp
-                    <div class="col-6 col-md-4 pos-item-card"
+                    <div class="col-6 col-sm-4 col-xl-3 pos-item-card"
                          data-name="{{ strtolower($item->name . ' ' . $item->item_code . ' ' . $item->barcode . ' ' . $item->item_type) }}"
                          data-category="{{ $item->category_id }}">
-                        <div class="border rounded-4 p-2 h-100 d-flex flex-column justify-content-between bg-white"
-                             style="cursor:pointer;transition:.15s;"
+                        <div class="pos-tile h-100 d-flex flex-column justify-content-between"
                              data-item="{{ $itemJson }}"
                              onclick="addToCart(JSON.parse(this.dataset.item))">
                             <div>
                                 @if($item->image_data)
                                     <img src="{{ $item->image_data }}" alt="{{ $item->name }}"
-                                         class="w-100 rounded-3 mb-2 border" style="height:95px;object-fit:cover;">
+                                         class="w-100 rounded-3 mb-2 border" style="height:92px;object-fit:cover;">
                                 @else
-                                    <div class="w-100 rounded-3 mb-2 bg-light d-flex align-items-center justify-content-center text-secondary"
-                                         style="height:95px;">
-                                        <i class="bi bi-box-seam fs-2"></i>
+                                    <div class="w-100 rounded-3 mb-2 d-flex align-items-center justify-content-center text-secondary"
+                                         style="height:92px;background:#f8fafc;">
+                                        <i class="bi bi-box-seam fs-3 opacity-50"></i>
                                     </div>
                                 @endif
                                 <div class="fw-semibold small text-truncate" title="{{ $item->name }}">{{ $item->name }}</div>
@@ -91,95 +140,99 @@
                                 @endif
                             </div>
                             <div class="d-flex justify-content-between align-items-center mt-2 pt-1 border-top">
-                                <span class="fw-bold text-primary small">Rp {{ number_format($item->sell_price, 0, ',', '.') }}</span>
-                                <span class="badge bg-light text-dark border" style="font-size:11px;">{{ $item->stock }}</span>
+                                <span class="fw-bold text-primary num-tabular" style="font-size:12.5px;">Rp {{ number_format($item->sell_price, 0, ',', '.') }}</span>
+                                <span class="badge {{ $item->stock <= $item->minimum_stock ? 'badge-stock-low' : 'bg-light text-secondary border' }} num-tabular" style="font-size:10.5px;">{{ $item->stock }}</span>
                             </div>
                         </div>
                     </div>
                 @empty
-                    <div class="col-12 text-center text-secondary py-5">
-                        Belum ada barang dengan stok tersedia.
+                    <div class="col-12 text-center text-secondary py-5 small">
+                        Belum ada produk dengan stok tersedia.
                     </div>
                 @endforelse
             </div>
         </div>
     </div>
 
-    <!-- Keranjang Belanja & Pembayaran -->
-    <div class="col-lg-5" id="cartSection">
-        <div class="content-card">
+    <!-- Keranjang & Pembayaran -->
+    <div class="col-lg-5 col-xl-4" id="cartSection">
+        <div class="content-card position-sticky" style="top:72px;">
             <div class="d-flex justify-content-between align-items-center mb-3">
-                <h5 class="fw-bold mb-0"><i class="bi bi-cart3 text-primary me-2"></i>Keranjang</h5>
+                <h6 class="fw-bold mb-0"><i class="bi bi-bag text-primary me-1"></i>Pesanan</h6>
                 <div class="d-flex gap-1">
-                    <button type="button" class="btn btn-sm btn-outline-warning" id="btnHoldCart" title="Parkir antrean sementara">
-                        <i class="bi bi-pause-circle"></i> Parkir
+                    <button type="button" class="btn btn-sm btn-soft" id="btnHoldCart" title="Parkir antrean">
+                        <i class="bi bi-pause-circle"></i>
                     </button>
-                    <button type="button" class="btn btn-sm btn-outline-danger" id="btnClearCart">Kosongkan</button>
+                    <button type="button" class="btn btn-sm btn-soft text-danger" id="btnClearCart" title="Kosongkan">
+                        <i class="bi bi-trash"></i>
+                    </button>
                 </div>
             </div>
 
-            <div id="cartList" class="mb-3" style="max-height:30vh;overflow-y:auto;">
-                <p class="text-center text-secondary small py-4 mb-0">Keranjang masih kosong.</p>
+            <div id="cartList" class="mb-3" style="max-height:28vh;overflow-y:auto;">
+                <p class="text-center text-secondary small py-4 mb-0">Belum ada item dipilih.</p>
             </div>
 
             <div class="border-top pt-3">
                 <div class="d-flex justify-content-between small text-secondary mb-1">
                     <span>Subtotal</span>
-                    <span id="cartSubtotalText">Rp 0</span>
+                    <span class="num-tabular" id="cartSubtotalText">Rp 0</span>
                 </div>
 
-                <div class="row g-2 align-items-center mb-2">
-                    <div class="col-5">
-                        <label for="discountAmount" class="form-label small fw-semibold mb-0">Diskon (Rp)</label>
-                    </div>
-                    <div class="col-7">
-                        <input type="number" id="discountAmount" class="form-control form-control-sm text-end" min="0" value="0">
-                    </div>
+                <div class="d-flex justify-content-between align-items-center gap-2 mb-2">
+                    <span class="small text-secondary">Diskon (Rp)</span>
+                    <input type="number" id="discountAmount" class="form-control form-control-sm text-end num-tabular" style="max-width:130px;" min="0" value="0">
                 </div>
 
-                <div class="d-flex justify-content-between align-items-center mb-2 pt-1 border-top">
-                    <span class="text-dark fw-bold">Total Bayar</span>
-                    <h4 class="fw-bold text-primary mb-0" id="cartTotalText">Rp 0</h4>
+                <div class="d-flex justify-content-between align-items-center mb-3 pt-2 border-top">
+                    <span class="fw-bold">Total</span>
+                    <span class="fs-5 fw-bold text-primary num-tabular" id="cartTotalText">Rp 0</span>
                 </div>
 
-                <div class="mb-2">
-                    <label for="paymentMethod" class="form-label small fw-semibold mb-1">Metode Pembayaran</label>
-                    <select id="paymentMethod" class="form-select form-select-sm">
-                        <option value="tunai">Tunai (Cash)</option>
-                        <option value="qris">QRIS</option>
-                        <option value="debit">Kartu Debit / EDC</option>
-                        <option value="transfer">Transfer Bank</option>
-                    </select>
+                <!-- Payment Method Pills -->
+                <input type="hidden" id="paymentMethod" value="tunai">
+                <div class="d-flex gap-1 mb-3" id="paymentPills">
+                    <button type="button" class="pay-pill active" data-method="tunai">Tunai</button>
+                    <button type="button" class="pay-pill" data-method="qris">QRIS</button>
+                    <button type="button" class="pay-pill" data-method="debit">Debit</button>
+                    <button type="button" class="pay-pill" data-method="transfer">Transfer</button>
                 </div>
 
                 <div class="mb-2" id="cashInputGroup">
-                    <label for="paidAmount" class="form-label small fw-semibold mb-1">Uang Diterima (Rp)</label>
-                    <input type="number" id="paidAmount" class="form-control form-control-sm" min="0" value="0">
-                    <div class="d-flex justify-content-between small mt-1">
-                        <span class="text-secondary">Kembalian:</span>
-                        <strong class="text-success" id="changeText">Rp 0</strong>
+                    <label for="paidAmount" class="form-label mb-1">Uang Diterima</label>
+                    <input type="number" id="paidAmount" class="form-control form-control-sm num-tabular mb-2" min="0" value="0">
+                    <div class="d-flex flex-wrap gap-1 mb-2">
+                        <button type="button" class="quick-cash-btn" onclick="setExactCash()">Uang Pas</button>
+                        <button type="button" class="quick-cash-btn" onclick="setQuickCash(10000)">10rb</button>
+                        <button type="button" class="quick-cash-btn" onclick="setQuickCash(20000)">20rb</button>
+                        <button type="button" class="quick-cash-btn" onclick="setQuickCash(50000)">50rb</button>
+                        <button type="button" class="quick-cash-btn" onclick="setQuickCash(100000)">100rb</button>
+                    </div>
+                    <div class="d-flex justify-content-between small">
+                        <span class="text-secondary">Kembalian</span>
+                        <strong class="text-success num-tabular" id="changeText">Rp 0</strong>
                     </div>
                 </div>
 
                 <div class="mb-3">
-                    <input type="text" id="posNotes" class="form-control form-control-sm" placeholder="Catatan struk / nama pembeli (opsional)">
+                    <input type="text" id="posNotes" class="form-control form-control-sm" placeholder="Catatan (opsional)">
                 </div>
 
-                <div id="checkoutAlert" class="alert alert-danger py-2 small d-none"></div>
+                <div id="checkoutAlert" class="alert alert-danger py-2 px-3 small d-none"></div>
 
                 <button type="button" id="btnCheckout" class="btn btn-primary w-100 py-2 fw-bold" disabled>
-                    <i class="bi bi-receipt me-1"></i> Bayar & Cetak Struk
+                    Bayar &amp; Struk
                 </button>
             </div>
         </div>
     </div>
 </div>
 
-<!-- Floating Bar Keranjang Khusus Mobile/Tablet -->
-<div id="mobileCartBar" class="d-none d-lg-none position-fixed start-0 end-0 px-3" style="bottom:76px;z-index:1025;">
-    <a href="#cartSection" class="btn btn-primary w-100 shadow rounded-pill d-flex justify-content-between align-items-center py-2 px-3 fw-semibold">
-        <span><i class="bi bi-cart3 me-1"></i> <span id="mobileCartCount">0</span> item</span>
-        <span id="mobileCartTotal">Rp 0 · Bayar →</span>
+<!-- Floating Mobile Cart Bar -->
+<div id="mobileCartBar" class="d-none d-lg-none position-fixed start-0 end-0 px-3" style="bottom:74px;z-index:1025;">
+    <a href="#cartSection" class="btn btn-primary w-100 shadow rounded-pill d-flex justify-content-between align-items-center py-2 px-3 fw-bold">
+        <span><i class="bi bi-bag me-1"></i> <span id="mobileCartCount">0</span> item</span>
+        <span class="num-tabular" id="mobileCartTotal">Rp 0 →</span>
     </a>
 </div>
 
@@ -189,6 +242,7 @@
 <script src="https://unpkg.com/html5-qrcode"></script>
 <script>
 let cart = [];
+let activeCategory = '';
 const HOLD_KEY = 'stockify_held_carts_v1';
 const fmtRp = (n) => 'Rp ' + Number(n || 0).toLocaleString('id-ID');
 
@@ -210,33 +264,32 @@ function updateQty(id, delta) {
     const idx = cart.findIndex(c => c.id === id);
     if (idx === -1) return;
     const nextQty = cart[idx].qty + delta;
-    if (nextQty <= 0) {
-        cart.splice(idx, 1);
-    } else if (nextQty <= cart[idx].stock) {
-        cart[idx].qty = nextQty;
-    }
+    if (nextQty <= 0) cart.splice(idx, 1);
+    else if (nextQty <= cart[idx].stock) cart[idx].qty = nextQty;
     renderCart();
 }
 
 function getCartSubtotal() {
     return cart.reduce((sum, c) => sum + (c.price * c.qty), 0);
 }
-
 function getDiscount() {
     const sub = getCartSubtotal();
-    const raw = Math.max(0, Number(document.getElementById('discountAmount').value || 0));
-    return Math.min(raw, sub);
+    return Math.min(Math.max(0, Number(document.getElementById('discountAmount').value || 0)), sub);
 }
-
 function getCartTotal() {
     return Math.max(0, getCartSubtotal() - getDiscount());
 }
-
 function updateChange() {
-    const total = getCartTotal();
-    const paid = Number(document.getElementById('paidAmount').value || 0);
-    const diff = Math.max(0, paid - total);
+    const diff = Math.max(0, Number(document.getElementById('paidAmount').value || 0) - getCartTotal());
     document.getElementById('changeText').textContent = fmtRp(diff);
+}
+function setExactCash() {
+    document.getElementById('paidAmount').value = getCartTotal();
+    updateChange();
+}
+function setQuickCash(amount) {
+    document.getElementById('paidAmount').value = amount;
+    updateChange();
 }
 
 function renderCart() {
@@ -249,18 +302,17 @@ function renderCart() {
     document.getElementById('cartTotalText').textContent = fmtRp(total);
     document.getElementById('btnCheckout').disabled = cart.length === 0;
 
-    // Floating bar mobile
     const mobileBar = document.getElementById('mobileCartBar');
     if (totalQty > 0) {
         mobileBar.classList.remove('d-none');
         document.getElementById('mobileCartCount').textContent = totalQty;
-        document.getElementById('mobileCartTotal').textContent = fmtRp(total) + ' · Bayar →';
+        document.getElementById('mobileCartTotal').textContent = fmtRp(total) + ' →';
     } else {
         mobileBar.classList.add('d-none');
     }
 
     if (cart.length === 0) {
-        listEl.innerHTML = '<p class="text-center text-secondary small py-4 mb-0">Keranjang masih kosong.</p>';
+        listEl.innerHTML = '<p class="text-center text-secondary small py-4 mb-0">Belum ada item dipilih.</p>';
         document.getElementById('discountAmount').value = 0;
         document.getElementById('paidAmount').value = 0;
         updateChange();
@@ -276,18 +328,43 @@ function renderCart() {
         <div class="d-flex justify-content-between align-items-center py-2 border-bottom gap-2">
             <div class="text-truncate">
                 <div class="fw-semibold small text-truncate">${c.name}</div>
-                <small class="text-secondary">${fmtRp(c.price)} × ${c.qty}</small>
+                <small class="text-secondary num-tabular">${fmtRp(c.price)} × ${c.qty}</small>
             </div>
             <div class="d-flex align-items-center gap-1 flex-shrink-0">
-                <button type="button" class="btn btn-sm btn-light border px-2 py-0" onclick="updateQty(${c.id}, -1)">-</button>
-                <span class="px-1 fw-bold small">${c.qty}</span>
-                <button type="button" class="btn btn-sm btn-light border px-2 py-0" onclick="updateQty(${c.id}, 1)">+</button>
+                <button type="button" class="btn btn-sm btn-soft px-2 py-0" onclick="updateQty(${c.id}, -1)">-</button>
+                <span class="px-1 fw-bold small num-tabular">${c.qty}</span>
+                <button type="button" class="btn btn-sm btn-soft px-2 py-0" onclick="updateQty(${c.id}, 1)">+</button>
             </div>
         </div>
     `).join('');
 }
 
-// Hold / Parkir Keranjang (disimpan lokal per perangkat kasir)
+// Category Pills
+document.querySelectorAll('#posCategoryPills .pill-chip').forEach(btn => {
+    btn.addEventListener('click', () => {
+        document.querySelectorAll('#posCategoryPills .pill-chip').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        activeCategory = btn.dataset.cat;
+        filterCatalog();
+    });
+});
+
+// Payment Pills
+document.querySelectorAll('#paymentPills .pay-pill').forEach(btn => {
+    btn.addEventListener('click', () => {
+        document.querySelectorAll('#paymentPills .pay-pill').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        const method = btn.dataset.method;
+        document.getElementById('paymentMethod').value = method;
+        document.getElementById('cashInputGroup').classList.toggle('d-none', method !== 'tunai');
+        if (method !== 'tunai') {
+            document.getElementById('paidAmount').value = getCartTotal();
+            updateChange();
+        }
+    });
+});
+
+// Hold Cart
 function loadHeldCarts() {
     try { return JSON.parse(localStorage.getItem(HOLD_KEY) || '[]'); } catch { return []; }
 }
@@ -299,21 +376,18 @@ function renderHeldCarts() {
     const held = loadHeldCarts();
     const wrap = document.getElementById('heldCartsWrap');
     const container = document.getElementById('heldCartsList');
-    if (held.length === 0) {
-        wrap.classList.add('d-none');
-        return;
-    }
+    if (held.length === 0) { wrap.classList.add('d-none'); return; }
     wrap.classList.remove('d-none');
     container.innerHTML = held.map((h, idx) => `
         <button type="button" class="btn btn-sm btn-primary py-0 px-2" onclick="restoreHeldCart(${idx})">
-            <i class="bi bi-play-fill"></i> ${h.label} (${h.items.length} item)
+            <i class="bi bi-play-fill"></i> ${h.label} (${h.items.length})
         </button>
     `).join('');
 }
 function restoreHeldCart(idx) {
     const held = loadHeldCarts();
     if (!held[idx]) return;
-    if (cart.length > 0 && !confirm('Ganti keranjang saat ini dengan antrean yang diparkir?')) return;
+    if (cart.length > 0 && !confirm('Ganti pesanan saat ini?')) return;
     cart = held[idx].items;
     document.getElementById('posNotes').value = held[idx].notes || '';
     held.splice(idx, 1);
@@ -323,7 +397,7 @@ function restoreHeldCart(idx) {
 document.getElementById('btnHoldCart').addEventListener('click', () => {
     if (cart.length === 0) return;
     const held = loadHeldCarts();
-    const label = document.getElementById('posNotes').value.trim() || ('Antrean #' + (held.length + 1));
+    const label = document.getElementById('posNotes').value.trim() || ('#' + (held.length + 1));
     held.push({ label, items: cart, notes: document.getElementById('posNotes').value });
     cart = [];
     document.getElementById('posNotes').value = '';
@@ -332,35 +406,25 @@ document.getElementById('btnHoldCart').addEventListener('click', () => {
 });
 renderHeldCarts();
 
-document.getElementById('btnClearCart').addEventListener('click', () => {
-    cart = [];
-    renderCart();
-});
-
+document.getElementById('btnClearCart').addEventListener('click', () => { cart = []; renderCart(); });
 document.getElementById('discountAmount').addEventListener('input', () => {
     const total = getCartTotal();
     document.getElementById('cartTotalText').textContent = fmtRp(total);
+    document.getElementById('mobileCartTotal').textContent = fmtRp(total) + ' →';
     document.getElementById('paidAmount').value = total;
     updateChange();
 });
-
 document.getElementById('paidAmount').addEventListener('input', updateChange);
-document.getElementById('paymentMethod').addEventListener('change', (e) => {
-    document.getElementById('cashInputGroup').classList.toggle('d-none', e.target.value !== 'tunai');
-});
 
 function filterCatalog() {
     const q = document.getElementById('posSearch').value.trim().toLowerCase();
-    const cat = document.getElementById('posCategoryFilter').value;
     document.querySelectorAll('.pos-item-card').forEach(el => {
         const matchText = el.dataset.name.includes(q);
-        const matchCat = !cat || el.dataset.category === cat;
+        const matchCat = !activeCategory || el.dataset.category === activeCategory;
         el.classList.toggle('d-none', !(matchText && matchCat));
     });
 }
 document.getElementById('posSearch').addEventListener('input', filterCatalog);
-document.getElementById('posCategoryFilter').addEventListener('change', filterCatalog);
-
 document.getElementById('posSearch').addEventListener('keydown', async (e) => {
     if (e.key !== 'Enter') return;
     e.preventDefault();
@@ -373,23 +437,13 @@ document.getElementById('posSearch').addEventListener('keydown', async (e) => {
 
 async function lookupAndAdd(code) {
     try {
-        const res = await fetch(`{{ url('/pos/lookup') }}/${encodeURIComponent(code)}`, {
-            headers: { 'Accept': 'application/json' }
-        });
+        const res = await fetch(`{{ url('/pos/lookup') }}/${encodeURIComponent(code)}`, { headers: { 'Accept': 'application/json' } });
         const data = await res.json();
-        if (!res.ok || !data.found) {
-            alert(data.message || 'Barang tidak ditemukan.');
-            return;
-        }
+        if (!res.ok || !data.found) { alert(data.message || 'Barang tidak ditemukan.'); return; }
         const i = data.item;
-        if (i.stock <= 0) {
-            alert(`Stok ${i.name} habis!`);
-            return;
-        }
+        if (i.stock <= 0) { alert(`Stok ${i.name} habis!`); return; }
         addToCart({ id: i.id, code: i.item_code, name: i.name, type: i.item_type, price: i.sell_price, stock: i.stock, unit: i.unit });
-    } catch (err) {
-        alert('Gagal membaca barcode.');
-    }
+    } catch { alert('Gagal membaca barcode.'); }
 }
 
 let posQr = null;
@@ -397,12 +451,11 @@ const scannerWrap = document.getElementById('posScannerWrap');
 const scanMsg = document.getElementById('posScanMsg');
 
 document.getElementById('btnToggleScanner').addEventListener('click', async () => {
+    if (posQr) return;
     scannerWrap.classList.remove('d-none');
     scanMsg.textContent = 'Menyalakan kamera...';
     posQr = new Html5Qrcode('posBarcodeReader');
-    let lastCode = '';
-    let lastTime = 0;
-
+    let lastCode = '', lastTime = 0;
     try {
         await posQr.start(
             { facingMode: 'environment' },
@@ -410,24 +463,20 @@ document.getElementById('btnToggleScanner').addEventListener('click', async () =
             async (decoded) => {
                 const now = Date.now();
                 if (decoded === lastCode && now - lastTime < 2000) return;
-                lastCode = decoded;
-                lastTime = now;
+                lastCode = decoded; lastTime = now;
                 scanMsg.className = 'small mt-2 fw-semibold text-success';
                 scanMsg.textContent = `Terbaca: ${decoded}`;
                 await lookupAndAdd(decoded);
             }
         );
-    } catch (err) {
+    } catch {
         scanMsg.className = 'small mt-2 fw-semibold text-danger';
-        scanMsg.textContent = 'Kamera tidak tersedia. Pastikan izin kamera aktif.';
+        scanMsg.textContent = 'Kamera tidak tersedia.';
     }
 });
 
 document.getElementById('btnStopScanner').addEventListener('click', async () => {
-    if (posQr) {
-        try { await posQr.stop(); } catch (e) {}
-        posQr = null;
-    }
+    if (posQr) { try { await posQr.stop(); } catch {} posQr = null; }
     scannerWrap.classList.add('d-none');
 });
 
@@ -436,7 +485,7 @@ document.getElementById('btnCheckout').addEventListener('click', async () => {
     const btn = document.getElementById('btnCheckout');
     alertEl.classList.add('d-none');
     btn.disabled = true;
-    btn.innerHTML = 'Memproses pembayaran...';
+    btn.textContent = 'Memproses...';
 
     try {
         const res = await fetch("{{ route('pos.checkout') }}", {
@@ -454,16 +503,14 @@ document.getElementById('btnCheckout').addEventListener('click', async () => {
                 notes: document.getElementById('posNotes').value
             })
         });
-
         const data = await res.json();
-        if (!res.ok) throw new Error(data.message || 'Gagal memproses transaksi.');
-
+        if (!res.ok) throw new Error(data.message || 'Transaksi gagal.');
         window.location.href = data.receipt_url;
     } catch (err) {
         alertEl.textContent = err.message;
         alertEl.classList.remove('d-none');
         btn.disabled = false;
-        btn.innerHTML = '<i class="bi bi-receipt me-1"></i> Bayar & Cetak Struk';
+        btn.textContent = 'Bayar & Struk';
     }
 });
 </script>
