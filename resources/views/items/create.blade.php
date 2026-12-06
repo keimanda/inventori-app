@@ -28,7 +28,7 @@
     <div id="barcodeReader" style="max-width:340px;"></div>
 </div>
 
-<div id="scanStatus" class="small fw-semibold mb-2"></div>
+<div id="scanStatus" class="mb-2"></div>
 
 <div class="content-card">
     <form action="{{ route('items.store') }}" method="POST">
@@ -88,7 +88,15 @@
             <div class="col-md-6">
                 <label class="form-label">Varian</label>
                 <input type="text" name="item_type" id="item_type" class="form-control"
-                    value="{{ old('item_type') }}" placeholder="Misal: 600ml / Hitam">
+                    value="{{ old('item_type') }}" placeholder="Misal: 3.5mm / Type-C DSP / 600ml">
+                <div id="aiVariantsWrap" class="mt-2 d-none">
+                    <div class="d-flex justify-content-between align-items-center mb-1">
+                        <small class="text-secondary fw-semibold" style="font-size:11.5px;">
+                            <i class="bi bi-globe2 text-primary me-1"></i>Varian dari Internet (klik untuk pilih):
+                        </small>
+                    </div>
+                    <div id="aiVariantsList" class="d-flex flex-wrap gap-1"></div>
+                </div>
             </div>
 
             <div class="col-6 col-md-6">
@@ -187,7 +195,7 @@ document.getElementById('buy_price').addEventListener('input', updateMargin);
 document.getElementById('sell_price').addEventListener('input', updateMargin);
 updateMargin();
 
-function compressImage(file, maxWidth, quality) {
+function prepareScanImages(file) {
     return new Promise((resolve, reject) => {
         const reader = new FileReader();
         reader.onerror = () => reject(new Error('Gagal membaca gambar.'));
@@ -195,20 +203,74 @@ function compressImage(file, maxWidth, quality) {
             const img = new Image();
             img.onerror = () => reject(new Error('File bukan gambar valid.'));
             img.onload = () => {
-                let w = img.width, h = img.height;
-                if (w > maxWidth) { h = Math.round((h * maxWidth) / w); w = maxWidth; }
-                const canvas = document.createElement('canvas');
-                canvas.width = w; canvas.height = h;
-                const ctx = canvas.getContext('2d');
-                ctx.fillStyle = '#ffffff';
-                ctx.fillRect(0, 0, w, h);
-                ctx.drawImage(img, 0, 0, w, h);
-                const dataUrl = canvas.toDataURL('image/jpeg', quality);
-                canvas.toBlob((blob) => blob ? resolve({ blob, dataUrl }) : reject(new Error('Gagal kompres.')), 'image/jpeg', quality);
+                const renderCanvas = (maxW, q) => {
+                    let w = img.width, h = img.height;
+                    if (w > maxW) { h = Math.round((h * maxW) / w); w = maxW; }
+                    const c = document.createElement('canvas');
+                    c.width = w; c.height = h;
+                    const ctx = c.getContext('2d');
+                    ctx.fillStyle = '#ffffff';
+                    ctx.fillRect(0, 0, w, h);
+                    ctx.drawImage(img, 0, 0, w, h);
+                    return c;
+                };
+                const thumbDataUrl = renderCanvas(420, 0.75).toDataURL('image/jpeg', 0.75);
+                const aiCanvas = renderCanvas(768, 0.78);
+                aiCanvas.toBlob(
+                    (blob) => blob ? resolve({ blob, thumbDataUrl }) : reject(new Error('Gagal kompres gambar.')),
+                    'image/jpeg',
+                    0.78
+                );
             };
             img.src = ev.target.result;
         };
         reader.readAsDataURL(file);
+    });
+}
+
+function fmtShortRp(n) {
+    const val = Number(n || 0);
+    if (val >= 1000000) return 'Rp ' + (val / 1000000).toFixed(2).replace(/\.00$/, '') + 'jt';
+    if (val >= 10000) return 'Rp ' + Math.round(val / 1000) + 'rb';
+    return 'Rp ' + val.toLocaleString('id-ID');
+}
+
+function escapeHtml(str) {
+    return String(str || '').replace(/[&<>"']/g, (m) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+}
+
+function renderVariantChips(variants, activeLabel) {
+    const wrap = document.getElementById('aiVariantsWrap');
+    const list = document.getElementById('aiVariantsList');
+    if (!Array.isArray(variants) || variants.length === 0) {
+        wrap.classList.add('d-none');
+        list.innerHTML = '';
+        return;
+    }
+
+    wrap.classList.remove('d-none');
+    list.innerHTML = '';
+
+    variants.forEach((v) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        const isActive = activeLabel && v.label.toLowerCase() === activeLabel.toLowerCase();
+        btn.className = 'pill-chip' + (isActive ? ' active' : '');
+        btn.style.fontSize = '11.5px';
+        btn.style.padding = '4px 10px';
+        btn.innerHTML = `<span>${escapeHtml(v.label)}</span>`
+            + (v.estimated_sell_price ? `<span class="opacity-75 num-tabular">· ${fmtShortRp(v.estimated_sell_price)}</span>` : '');
+
+        btn.addEventListener('click', () => {
+            list.querySelectorAll('.pill-chip').forEach((b) => b.classList.remove('active'));
+            btn.classList.add('active');
+            document.getElementById('item_type').value = v.label;
+            if (v.estimated_sell_price) document.getElementById('sell_price').value = v.estimated_sell_price;
+            if (v.estimated_buy_price) document.getElementById('buy_price').value = v.estimated_buy_price;
+            updateMargin();
+        });
+
+        list.appendChild(btn);
     });
 }
 
@@ -231,7 +293,7 @@ btnRemoveImage.addEventListener('click', () => {
 document.getElementById('manualImageInput').addEventListener('change', async (e) => {
     const file = e.target.files[0];
     if (!file) return;
-    try { const thumb = await compressImage(file, 500, 0.78); setVisualPreview(thumb.dataUrl); }
+    try { const img = await prepareScanImages(file); setVisualPreview(img.thumbDataUrl); }
     catch (err) { alert(err.message); }
     finally { e.target.value = ''; }
 });
@@ -247,8 +309,7 @@ document.getElementById('btnStopBarcode').addEventListener('click', stopBarcodeC
 document.getElementById('btnScanBarcode').addEventListener('click', async () => {
     await stopBarcodeCamera();
     scannerWrap.classList.remove('d-none');
-    statusEl.className = 'small fw-semibold mb-2 text-primary';
-    statusEl.textContent = 'Menyalakan kamera...';
+    statusEl.innerHTML = '<div class="small fw-semibold text-primary">Menyalakan kamera...</div>';
     html5QrCode = new Html5Qrcode("barcodeReader");
     try {
         await html5QrCode.start(
@@ -256,14 +317,12 @@ document.getElementById('btnScanBarcode').addEventListener('click', async () => 
             { fps: 10, qrbox: { width: 250, height: 120 } },
             async (decodedText) => {
                 document.getElementById('barcode').value = decodedText;
-                statusEl.className = 'small fw-semibold mb-2 text-success';
-                statusEl.textContent = `Barcode: ${decodedText}`;
+                statusEl.innerHTML = `<div class="small fw-semibold text-success">Barcode terbaca: ${escapeHtml(decodedText)}</div>`;
                 await stopBarcodeCamera();
             }
         );
     } catch {
-        statusEl.className = 'small fw-semibold mb-2 text-danger';
-        statusEl.textContent = 'Kamera tidak tersedia.';
+        statusEl.innerHTML = '<div class="small fw-semibold text-danger">Kamera tidak tersedia.</div>';
     }
 });
 
@@ -271,31 +330,29 @@ document.getElementById('aiImageInput').addEventListener('change', async (e) => 
     const file = e.target.files[0];
     if (!file) return;
 
-    const scanStart = performance.now();
-    statusEl.className = 'small fw-semibold mb-2 text-primary';
-    statusEl.textContent = 'Mencari info produk & harga pasar... (0.0s)';
-
-    const timer = setInterval(() => {
-        const sec = ((performance.now() - scanStart) / 1000).toFixed(1);
-        statusEl.textContent = `Mencari info produk & harga pasar... (${sec}s)`;
-    }, 100);
-
-    const controller = new AbortController();
-    const abortId = setTimeout(() => controller.abort(), 11500);
+    const tStart = performance.now();
+    const renderLoading = () => {
+        const sec = ((performance.now() - tStart) / 1000).toFixed(1);
+        statusEl.innerHTML = `<div class="content-card py-2 px-3 d-flex align-items-center gap-2 small fw-semibold text-primary" style="background:#eff6ff;border-color:#bfdbfe;">
+            <span class="spinner-border spinner-border-sm"></span>
+            <span>Scan AI &amp; cek harga/varian internet... <span class="num-tabular">(${sec} dtk)</span></span>
+        </div>`;
+    };
+    renderLoading();
+    const timer = setInterval(renderLoading, 200);
 
     try {
-        const thumb = await compressImage(file, 500, 0.78);
-        setVisualPreview(thumb.dataUrl);
-        const aiImg = await compressImage(file, 800, 0.80);
+        const prepared = await prepareScanImages(file);
+        setVisualPreview(prepared.thumbDataUrl);
+
         const formData = new FormData();
-        formData.append('image', aiImg.blob, 'scan.jpg');
+        formData.append('image', prepared.blob, 'scan.jpg');
         formData.append('barcode', document.getElementById('barcode').value);
 
         const res = await fetch("{{ route('items.smart-scan') }}", {
             method: 'POST',
             headers: { 'X-CSRF-TOKEN': '{{ csrf_token() }}', 'Accept': 'application/json' },
-            body: formData,
-            signal: controller.signal
+            body: formData
         });
         const data = await res.json();
         if (!res.ok) throw new Error(data.message || 'Scan AI gagal.');
@@ -310,19 +367,31 @@ document.getElementById('aiImageInput').addEventListener('change', async (e) => 
         if (data.estimated_sell_price) document.getElementById('sell_price').value = data.estimated_sell_price;
         if (data.description) document.getElementById('description').value = data.description;
         updateMargin();
+        renderVariantChips(data.variants || [], data.item_type || '');
 
-        const sec = ((performance.now() - scanStart) / 1000).toFixed(1);
-        const srcTag = data.search_grounded ? 'Google Search + ' : '';
-        statusEl.className = 'small fw-semibold mb-2 text-success';
-        statusEl.textContent = `Terisi otomatis dalam ${sec}s (${srcTag}${data.model_used || 'AI'}). Periksa lalu Simpan.`;
+        const totalSec = ((performance.now() - tStart) / 1000).toFixed(1);
+        const sourcesText = Array.isArray(data.internet_sources) && data.internet_sources.length > 0
+            ? data.internet_sources.join(', ')
+            : 'AI';
+        const refText = data.price_reference ? ` · ${escapeHtml(data.price_reference)}` : '';
+        const mpLinks = data.marketplace_links
+            ? `<div class="d-flex gap-1 flex-shrink-0">
+                    <a href="${escapeHtml(data.marketplace_links.tokopedia)}" target="_blank" rel="noopener" class="btn btn-sm btn-soft py-0 px-2" style="font-size:11.5px;">Tokopedia ↗</a>
+                    <a href="${escapeHtml(data.marketplace_links.shopee)}" target="_blank" rel="noopener" class="btn btn-sm btn-soft py-0 px-2" style="font-size:11.5px;">Shopee ↗</a>
+               </div>`
+            : '';
+
+        statusEl.innerHTML = `<div class="content-card py-2 px-3 d-flex justify-content-between align-items-center flex-wrap gap-2 small" style="background:#ecfdf5;border-color:#a7f3d0;">
+            <div class="text-success fw-semibold">
+                <i class="bi bi-check-circle-fill me-1"></i>Selesai ${totalSec} dtk
+                <span class="text-secondary fw-normal">(${escapeHtml(sourcesText)}${refText})</span>
+            </div>
+            ${mpLinks}
+        </div>`;
     } catch (err) {
-        statusEl.className = 'small fw-semibold mb-2 text-danger';
-        statusEl.textContent = err.name === 'AbortError'
-            ? 'Scan melebihi batas 10 detik. Silakan coba foto ulang.'
-            : err.message;
+        statusEl.innerHTML = `<div class="alert alert-danger py-2 px-3 small mb-0">${escapeHtml(err.message)}</div>`;
     } finally {
         clearInterval(timer);
-        clearTimeout(abortId);
         e.target.value = '';
     }
 });

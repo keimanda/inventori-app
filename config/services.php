@@ -25,7 +25,13 @@ return [
 
     'gemini' => [
         'key' => env('GEMINI_API_KEY'),
-        'model' => env('GEMINI_MODEL', 'gemini-4-hydrogen'),
+        'model' => env('GEMINI_MODEL', 'gemini-3.5-flash-lite'),
+        'search_grounding' => filter_var(env('GEMINI_SEARCH_GROUNDING', false), FILTER_VALIDATE_BOOLEAN),
+    ],
+
+    'search' => [
+        'serper_key' => env('SERPER_API_KEY'),
+        'tavily_key' => env('TAVILY_API_KEY'),
     ],
 
     'telegram' => [
