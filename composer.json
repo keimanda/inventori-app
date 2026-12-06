@@ -1,9 +1,9 @@
 {
     "$schema": "https://getcomposer.org/schema.json",
-    "name": "laravel/laravel",
+    "name": "keimanda/stockify-pos",
     "type": "project",
-    "description": "The skeleton application for the Laravel framework.",
-    "keywords": ["laravel", "framework"],
+    "description": "Stockify POS — Modern Inventory & Point of Sale web application powered by Laravel 13, Gemini AI Smart Scan, PWA, and Android WebView.",
+    "keywords": ["laravel", "pos", "inventory", "point-of-sale", "gemini-ai", "pwa"],
     "license": "MIT",
     "require": {
         "php": "^8.3",

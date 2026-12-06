@@ -1,4 +1,8 @@
 *.log
+*.apk
+*.aab
+*.jks
+*.keystore
 .DS_Store
 .env
 .env.backup
@@ -12,6 +16,10 @@
 /.phpunit.cache
 /.vscode
 /.zed
+/android-app/.gradle/
+/android-app/build/
+/android-app/app/build/
+/android-app/local.properties
 /auth.json
 /node_modules
 /public/build

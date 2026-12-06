@@ -1,10 +1,14 @@
 .git
+.github
 .env
 .env.*
 !.env.example
+docker-compose.yml
 node_modules
 vendor
 android-app
+tests
+*.apk
 database/*.sqlite
 storage/logs/*
 storage/framework/cache/*

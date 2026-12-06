@@ -1,0 +1,44 @@
+services:
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: stockify-pos:latest
+    container_name: stockify-pos-app
+    restart: unless-stopped
+    ports:
+      - "${APP_PORT:-8080}:8080"
+    env_file:
+      - .env
+    environment:
+      APP_ENV: "${APP_ENV:-production}"
+      APP_DEBUG: "${APP_DEBUG:-false}"
+      DB_CONNECTION: mysql
+      DB_HOST: db
+      DB_PORT: 3306
+      DB_DATABASE: "${DB_DATABASE:-stockify}"
+      DB_USERNAME: "${DB_USERNAME:-stockify}"
+      DB_PASSWORD: "${DB_PASSWORD:-stockify_secret_change_me}"
+    depends_on:
+      db:
+        condition: service_healthy
+
+  db:
+    image: mysql:8.4
+    container_name: stockify-pos-db
+    restart: unless-stopped
+    environment:
+      MYSQL_DATABASE: "${DB_DATABASE:-stockify}"
+      MYSQL_USER: "${DB_USERNAME:-stockify}"
+      MYSQL_PASSWORD: "${DB_PASSWORD:-stockify_secret_change_me}"
+      MYSQL_ROOT_PASSWORD: "${DB_ROOT_PASSWORD:-root_secret_change_me}"
+    volumes:
+      - stockify_mysql_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "root", "-p${DB_ROOT_PASSWORD:-root_secret_change_me}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  stockify_mysql_data:
