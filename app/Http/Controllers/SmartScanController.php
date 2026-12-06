@@ -21,19 +21,22 @@ class SmartScanController extends Controller
             return response()->json(['message' => 'GEMINI_API_KEY belum terbaca di .env.'], 500);
         }
 
+        $startedAt = microtime(true);
+        $deadline = $startedAt + 9.5; // Batas keras maksimal ~10 detik
+
         $barcodeHint = '';
         if ($request->filled('barcode')) {
             try {
-                $offResp = Http::timeout(3)->get(
+                $offResp = Http::timeout(1.5)->get(
                     'https://world.openfoodfacts.org/api/v2/product/' . urlencode($request->barcode) . '.json'
                 );
                 if ($offResp->successful() && data_get($offResp->json(), 'status') === 1) {
                     $pName = data_get($offResp->json(), 'product.product_name', '');
                     $brand = data_get($offResp->json(), 'product.brands', '');
-                    $barcodeHint = "Referensi resmi barcode ({$request->barcode}): {$brand} {$pName}.";
+                    $barcodeHint = "Referensi barcode ({$request->barcode}): {$brand} {$pName}.";
                 }
             } catch (\Throwable $e) {
-                // Abaikan jika Open Food Facts lambat
+                // Abaikan jika Open Food Facts lambat agar tidak memakan budget 10 detik
             }
         }
 
@@ -42,15 +45,19 @@ class SmartScanController extends Controller
 
         $imageFile = $request->file('image');
         $base64Image = base64_encode(file_get_contents($imageFile->getRealPath()));
+        $mimeType = $imageFile->getMimeType();
 
-        $prompt = "Kamu adalah asisten kasir & inventori POS profesional di Indonesia. {$barcodeHint} "
-                . "Analisis foto produk ini dengan teliti berdasarkan tulisan kemasan dan bentuk fisiknya. "
-                . "Aturan ketat: "
-                . "1) Tulis nama merek & produk secara tepat sesuai kemasan. "
-                . "2) Isi item_type dengan varian rasa, ukuran, berat bersih (gr/ml), warna, atau seri model yang terlihat. "
-                . "3) Pilih SATU category yang paling tepat dari daftar persis ini: [{$categoryNames}]. "
-                . "4) HANYA isi barcode_detected jika deretan angka barcode benar-benar terlihat dan terbaca jelas di foto; jika TIDAK terlihat di foto, WAJIB isi string kosong \"\". JANGAN pernah mengarang nomor barcode! "
-                . "5) Berikan estimasi harga beli (grosir/modal) dan harga jual eceran realistis di minimarket/warung Indonesia dalam Rupiah (angka bulat, harga jual lebih tinggi dari harga beli).";
+        $prompt = "Kamu adalah asisten inventori & riset harga pasar ritel Indonesia. {$barcodeHint} "
+                . "Analisis foto produk ini, identifikasi merek + seri model tepatnya, lalu WAJIB gunakan Google Search "
+                . "untuk mencari produk tersebut di marketplace Indonesia (Tokopedia, Shopee, Blibli, atau web resmi). "
+                . "Aturan wajib: "
+                . "1) name: nama merek & model produk yang lengkap dan akurat. "
+                . "2) item_type: varian/spesifikasi resmi dari hasil pencarian internet (misal: tipe konektor 3.5mm/Type-C DSP, edisi, ukuran/berat bersih, rasa, atau warna)—jangan hanya terpaku pada teks singkat di kotak jika di internet ada info varian yang lebih lengkap. "
+                . "3) estimated_sell_price: harga jual pasar rata-rata produk BARU di marketplace/toko Indonesia dalam Rupiah (angka bulat). JANGAN menebak murah; cocokkan dengan harga riil di internet. "
+                . "4) estimated_buy_price: estimasi harga modal/kulakan realistis (sekitar 75%-85% dari estimated_sell_price, angka bulat). "
+                . "5) category: pilih SATU yang paling tepat dari daftar persis ini: [{$categoryNames}]. "
+                . "6) barcode_detected: isi HANYA jika deretan angka barcode terlihat jelas di foto; jika tidak terlihat, isi \"\". "
+                . "7) description: 1 kalimat ringkas spesifikasi utama produk dari hasil pencarian.";
 
         $models = array_values(array_unique([
             config('services.gemini.model', 'gemini-4-hydrogen'),
@@ -58,102 +65,143 @@ class SmartScanController extends Controller
             'gemini-3.5-flash-lite',
         ]));
 
+        // Prioritaskan dengan Google Search, lalu fallback cepat tanpa search jika timeout/error
+        $attempts = [
+            ['model' => $models[0], 'use_search' => true],
+            ['model' => $models[1] ?? $models[0], 'use_search' => true],
+            ['model' => $models[2] ?? $models[0], 'use_search' => false],
+        ];
+
         $response = null;
-        $usedModel = $models[0];
+        $usedModel = $attempts[0]['model'];
+        $searchGrounded = false;
         $lastError = null;
 
-        foreach ($models as $model) {
-            $usedModel = $model;
+        foreach ($attempts as $index => $attempt) {
+            $remaining = $deadline - microtime(true);
+            if ($remaining < 2.0) {
+                break;
+            }
+
+            $usedModel = $attempt['model'];
+            $attemptTimeout = ($index === 0) ? min(7.0, $remaining) : max(2.0, $remaining);
 
             try {
-                $response = Http::timeout(20)
-                    ->withHeaders(['x-goog-api-key' => config('services.gemini.key')])
-                    ->post('https://generativelanguage.googleapis.com/v1/interactions', [
-                        'model' => $model,
-                        'store' => false,
-                        'generation_config' => [
-                            // Wajib 'low' agar respon cepat (2-4 detik) & tidak kena cURL timeout 28
-                            'thinking_level' => 'low',
-                        ],
-                        'input' => [
-                            [
-                                'type' => 'user_input',
-                                'content' => [
-                                    ['type' => 'text', 'text' => $prompt],
-                                    [
-                                        'type' => 'image',
-                                        'data' => $base64Image,
-                                        'mime_type' => $imageFile->getMimeType(),
-                                        // 'high' agar teks kecil/gramasi di kemasan terbaca tajam
-                                        'resolution' => 'high',
-                                    ],
-                                ],
-                            ],
-                        ],
-                        'response_format' => [
-                            'type' => 'text',
-                            'mime_type' => 'application/json',
-                            'schema' => [
-                                'type' => 'object',
-                                'properties' => [
-                                    'suggested_code' => ['type' => 'string'],
-                                    'barcode_detected' => ['type' => 'string'],
-                                    'name' => ['type' => 'string'],
-                                    'category' => ['type' => 'string'],
-                                    'item_type' => ['type' => 'string'],
-                                    'unit' => ['type' => 'string', 'enum' => ['pcs', 'unit', 'box', 'buah', 'set', 'rim']],
-                                    'estimated_buy_price' => ['type' => 'integer'],
-                                    'estimated_sell_price' => ['type' => 'integer'],
-                                    'description' => ['type' => 'string'],
-                                ],
-                                'required' => [
-                                    'suggested_code', 'name', 'category', 'item_type',
-                                    'unit', 'estimated_buy_price', 'estimated_sell_price',
-                                ],
-                            ],
-                        ],
-                    ]);
+                $response = $this->callGeminiInteractions(
+                    $usedModel,
+                    $prompt,
+                    $base64Image,
+                    $mimeType,
+                    $attempt['use_search'],
+                    $attemptTimeout
+                );
 
                 if ($response->successful()) {
+                    $searchGrounded = $attempt['use_search'];
                     break;
                 }
 
-                $lastError = 'HTTP ' . $response->status() . ' (' . $model . '): ' . ($response->json('error.message') ?? $response->body());
+                $lastError = 'HTTP ' . $response->status() . ' (' . $usedModel . '): '
+                    . ($response->json('error.message') ?? $response->body());
 
-                // Jika error bukan sibuk/limit (misal 401/403 key salah), berhenti
-                if (! in_array($response->status(), [429, 500, 503], true)) {
+                if (in_array($response->status(), [401, 403], true)) {
                     break;
                 }
             } catch (\Throwable $e) {
-                // Jika model ini timeout (cURL 28), otomatis lanjut ke model cadangan berikutnya!
-                $lastError = $model . ': ' . $e->getMessage();
+                $lastError = $usedModel . ': ' . $e->getMessage();
                 $response = null;
-                continue;
             }
         }
 
         if (! $response || ! $response->successful()) {
             Log::error('Gemini SmartScan Failed', ['error' => $lastError]);
-
             $detail = config('app.debug') && $lastError ? ' [' . $lastError . ']' : '';
 
             return response()->json([
-                'message' => 'AI gagal memproses foto.' . $detail,
+                'message' => 'AI gagal memproses foto dalam batas waktu 10 detik.' . $detail,
             ], 502);
         }
 
         $steps = $response->json('steps', []);
         $modelOutput = collect($steps)->last(fn ($step) => ($step['type'] ?? null) === 'model_output');
         $textPart = collect($modelOutput['content'] ?? [])->first(fn ($part) => ($part['type'] ?? null) === 'text');
-        $data = json_decode($textPart['text'] ?? '{}', true) ?? [];
+        $rawText = trim($textPart['text'] ?? '{}');
+        $rawText = preg_replace('/^```(?:json)?\s*|\s*```$/i', '', $rawText);
+        $data = json_decode($rawText, true) ?? [];
 
         $matchedCat = $categories->first(
             fn ($cat) => strtolower($cat->name) === strtolower($data['category'] ?? '')
         );
         $data['category_id'] = $matchedCat?->id;
         $data['model_used'] = $usedModel;
+        $data['search_grounded'] = $searchGrounded;
+        $data['elapsed_ms'] = (int) round((microtime(true) - $startedAt) * 1000);
 
         return response()->json($data);
+    }
+
+    private function callGeminiInteractions(
+        string $model,
+        string $prompt,
+        string $base64Image,
+        string $mimeType,
+        bool $useSearch,
+        float $timeoutSeconds
+    ) {
+        $payload = [
+            'model' => $model,
+            'store' => false,
+            'generation_config' => [
+                'thinking_level' => 'minimal',
+            ],
+            'input' => [
+                [
+                    'type' => 'user_input',
+                    'content' => [
+                        ['type' => 'text', 'text' => $prompt],
+                        [
+                            'type' => 'image',
+                            'data' => $base64Image,
+                            'mime_type' => $mimeType,
+                            'resolution' => 'medium',
+                        ],
+                    ],
+                ],
+            ],
+            'response_format' => [
+                'type' => 'text',
+                'mime_type' => 'application/json',
+                'schema' => [
+                    'type' => 'object',
+                    'properties' => [
+                        'suggested_code' => ['type' => 'string'],
+                        'barcode_detected' => ['type' => 'string'],
+                        'name' => ['type' => 'string'],
+                        'category' => ['type' => 'string'],
+                        'item_type' => ['type' => 'string'],
+                        'unit' => [
+                            'type' => 'string',
+                            'enum' => ['pcs', 'botol', 'pack', 'box', 'lusin', 'karton', 'kg', 'gram', 'unit', 'buah', 'set', 'rim'],
+                        ],
+                        'estimated_buy_price' => ['type' => 'integer'],
+                        'estimated_sell_price' => ['type' => 'integer'],
+                        'description' => ['type' => 'string'],
+                    ],
+                    'required' => [
+                        'suggested_code', 'name', 'category', 'item_type',
+                        'unit', 'estimated_buy_price', 'estimated_sell_price',
+                    ],
+                ],
+            ],
+        ];
+
+        if ($useSearch) {
+            $payload['tools'] = [['type' => 'google_search']];
+        }
+
+        return Http::timeout($timeoutSeconds)
+            ->withHeaders(['x-goog-api-key' => config('services.gemini.key')])
+            ->post('https://generativelanguage.googleapis.com/v1beta/interactions', $payload);
     }
 
     public function lookupBarcode(string $code)

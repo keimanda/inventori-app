@@ -270,12 +270,23 @@ document.getElementById('btnScanBarcode').addEventListener('click', async () => 
 document.getElementById('aiImageInput').addEventListener('change', async (e) => {
     const file = e.target.files[0];
     if (!file) return;
+
+    const scanStart = performance.now();
     statusEl.className = 'small fw-semibold mb-2 text-primary';
-    statusEl.textContent = 'Menganalisis produk dengan AI...';
+    statusEl.textContent = 'Mencari info produk & harga pasar... (0.0s)';
+
+    const timer = setInterval(() => {
+        const sec = ((performance.now() - scanStart) / 1000).toFixed(1);
+        statusEl.textContent = `Mencari info produk & harga pasar... (${sec}s)`;
+    }, 100);
+
+    const controller = new AbortController();
+    const abortId = setTimeout(() => controller.abort(), 11500);
+
     try {
         const thumb = await compressImage(file, 500, 0.78);
         setVisualPreview(thumb.dataUrl);
-        const aiImg = await compressImage(file, 1024, 0.85);
+        const aiImg = await compressImage(file, 800, 0.80);
         const formData = new FormData();
         formData.append('image', aiImg.blob, 'scan.jpg');
         formData.append('barcode', document.getElementById('barcode').value);
@@ -283,7 +294,8 @@ document.getElementById('aiImageInput').addEventListener('change', async (e) => 
         const res = await fetch("{{ route('items.smart-scan') }}", {
             method: 'POST',
             headers: { 'X-CSRF-TOKEN': '{{ csrf_token() }}', 'Accept': 'application/json' },
-            body: formData
+            body: formData,
+            signal: controller.signal
         });
         const data = await res.json();
         if (!res.ok) throw new Error(data.message || 'Scan AI gagal.');
@@ -299,12 +311,20 @@ document.getElementById('aiImageInput').addEventListener('change', async (e) => 
         if (data.description) document.getElementById('description').value = data.description;
         updateMargin();
 
+        const sec = ((performance.now() - scanStart) / 1000).toFixed(1);
+        const srcTag = data.search_grounded ? 'Google Search + ' : '';
         statusEl.className = 'small fw-semibold mb-2 text-success';
-        statusEl.textContent = `Terisi otomatis (${data.model_used || 'AI'}). Periksa lalu Simpan.`;
+        statusEl.textContent = `Terisi otomatis dalam ${sec}s (${srcTag}${data.model_used || 'AI'}). Periksa lalu Simpan.`;
     } catch (err) {
         statusEl.className = 'small fw-semibold mb-2 text-danger';
-        statusEl.textContent = err.message;
-    } finally { e.target.value = ''; }
+        statusEl.textContent = err.name === 'AbortError'
+            ? 'Scan melebihi batas 10 detik. Silakan coba foto ulang.'
+            : err.message;
+    } finally {
+        clearInterval(timer);
+        clearTimeout(abortId);
+        e.target.value = '';
+    }
 });
 </script>
 @endpush
