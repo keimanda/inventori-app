@@ -41,7 +41,7 @@
             <select name="status" class="form-select form-select-sm">
                 <option value="">Semua</option>
                 <option value="completed" {{ request('status') === 'completed' ? 'selected' : '' }}>Selesai</option>
-                <option value="void" {{ request('status') === 'void' ? 'selected' : '' }}>Trasnsaksi Dibatalkan</option>
+                <option value="void" {{ request('status') === 'void' ? 'selected' : '' }}>Dibatalkan</option>
             </select>
         </div>
         <div class="col-6 col-md-3 d-flex gap-1">
@@ -96,7 +96,7 @@
                                 @if(auth()->user()->role === 'admin' && $sale->status !== 'void')
                                     <button type="button" class="btn btn-sm btn-soft text-danger"
                                             onclick="openVoidModal('{{ route('pos.void', $sale) }}', '{{ $sale->invoice_number }}')"
-                                            title="Dibatalkan">
+                                            title="Batalkan Transaksi">
                                         <i class="bi bi-x-circle"></i>
                                     </button>
                                 @endif

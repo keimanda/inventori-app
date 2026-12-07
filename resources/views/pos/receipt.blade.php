@@ -28,7 +28,7 @@
 <div id="receiptPaper" class="content-card mx-auto" style="max-width:360px;font-family:monospace;">
     @if($sale->status === 'void')
         <div class="alert alert-danger text-center py-1 fw-bold mb-2">
-            *** DIBATALKAN (VOID) ***
+            *** TRANSAKSI DIBATALKAN ***
         </div>
     @endif
 
@@ -81,7 +81,7 @@
 
     @if($sale->status === 'void')
         <div class="small text-danger mt-2 pt-2 border-top">
-            VOID: {{ $sale->void_reason }} ({{ $sale->voider->name ?? 'Admin' }})
+            Dibatalkan: {{ $sale->void_reason }} ({{ $sale->voider->name ?? 'Admin' }})
         </div>
     @endif
 

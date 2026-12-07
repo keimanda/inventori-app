@@ -191,7 +191,7 @@ class PosController extends Controller
                 $lockedSale = PosSale::whereKey($sale->id)->lockForUpdate()->firstOrFail();
 
                 if ($lockedSale->status === 'void') {
-                    throw new \RuntimeException('Transaksi ini sudah dibatalkan (VOID) sebelumnya.');
+                    throw new \RuntimeException('Transaksi ini sudah dibatalkan sebelumnya.');
                 }
 
                 $saleItems = $lockedSale->items()->orderBy('item_id')->get();
@@ -208,7 +208,7 @@ class PosController extends Controller
                             'quantity' => $row->quantity,
                             'unit_price' => $row->sell_price,
                             'transaction_date' => now(),
-                            'notes' => "[VOID {$lockedSale->invoice_number}] {$validated['void_reason']}",
+                            'notes' => "[DIBATALKAN {$lockedSale->invoice_number}] {$validated['void_reason']}",
                         ]);
                     }
                 }
@@ -225,7 +225,7 @@ class PosController extends Controller
         }
 
         return redirect()->route('pos.history')
-            ->with('success', "Transaksi {$sale->invoice_number} berhasil di-batalkan & stok telah dikembalikan!");
+            ->with('success', "Transaksi {$sale->invoice_number} berhasil dibatalkan & stok telah dikembalikan!");
     }
 
     public function receipt(PosSale $sale)
