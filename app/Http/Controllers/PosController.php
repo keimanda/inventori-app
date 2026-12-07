@@ -225,7 +225,7 @@ class PosController extends Controller
         }
 
         return redirect()->route('pos.history')
-            ->with('success', "Transaksi {$sale->invoice_number} berhasil di-VOID & stok telah dikembalikan!");
+            ->with('success', "Transaksi {$sale->invoice_number} berhasil di-batalkan & stok telah dikembalikan!");
     }
 
     public function receipt(PosSale $sale)
