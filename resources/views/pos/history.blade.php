@@ -41,7 +41,7 @@
             <select name="status" class="form-select form-select-sm">
                 <option value="">Semua</option>
                 <option value="completed" {{ request('status') === 'completed' ? 'selected' : '' }}>Selesai</option>
-                <option value="void" {{ request('status') === 'void' ? 'selected' : '' }}>VOID</option>
+                <option value="void" {{ request('status') === 'void' ? 'selected' : '' }}>Trasnsaksi Dibatalkan</option>
             </select>
         </div>
         <div class="col-6 col-md-3 d-flex gap-1">
@@ -83,7 +83,7 @@
                         </td>
                         <td>
                             @if($sale->status === 'void')
-                                <span class="badge badge-stock-low rounded-pill px-3">VOID</span>
+                                <span class="badge badge-stock-low rounded-pill px-3">Dibatalkan</span>
                             @else
                                 <span class="badge badge-stock-safe rounded-pill px-3">Selesai</span>
                             @endif
@@ -96,7 +96,7 @@
                                 @if(auth()->user()->role === 'admin' && $sale->status !== 'void')
                                     <button type="button" class="btn btn-sm btn-soft text-danger"
                                             onclick="openVoidModal('{{ route('pos.void', $sale) }}', '{{ $sale->invoice_number }}')"
-                                            title="VOID">
+                                            title="Dibatalkan">
                                         <i class="bi bi-x-circle"></i>
                                     </button>
                                 @endif
@@ -115,7 +115,7 @@
         <form method="POST" id="voidForm" class="modal-content">
             @csrf
             <div class="modal-header">
-                <h6 class="modal-title fw-bold text-danger mb-0">VOID Transaksi</h6>
+                <h6 class="modal-title fw-bold text-danger mb-0">Batalkan Transaksi</h6>
                 <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
             </div>
             <div class="modal-body">
@@ -125,7 +125,7 @@
             </div>
             <div class="modal-footer">
                 <button type="button" class="btn btn-soft btn-sm" data-bs-dismiss="modal">Batal</button>
-                <button type="submit" class="btn btn-danger btn-sm">Konfirmasi VOID</button>
+                <button type="submit" class="btn btn-danger btn-sm">Konfirmasi Batalkan</button>
             </div>
         </form>
     </div>
